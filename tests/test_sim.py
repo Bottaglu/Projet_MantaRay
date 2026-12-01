@@ -1,0 +1,121 @@
+import numpy as np
+import pytest
+
+from manta_sim.actuation import Commands
+from manta_sim.body import body_params_from_config, kinetic_energy
+from manta_sim.config import load_config
+from manta_sim.frames import quat_from_euler
+from manta_sim.sim import Log, OpenLoop, State, rk4_step, simulate
+
+ZERO = Commands()
+
+
+def idle():
+    return OpenLoop(lambda t: ZERO)
+
+
+def free_cfg(**ov):
+    base = {"body.z_g": 0.0, "body.buoyancy_ratio": 1.0}
+    base.update(ov)
+    return load_config(overrides=base)
+
+
+def no_damping(cfg):
+    p = body_params_from_config(cfg)
+    p.include_damping = False
+    return p
+
+
+def random_state(seed=1):
+    rng = np.random.default_rng(seed)
+    return State(pos=np.zeros(3), q=quat_from_euler(0.1, -0.2, 0.3),
+                 nu=rng.uniform(-0.3, 0.3, 6))
+
+
+def test_state_roundtrip():
+    s = random_state()
+    s2 = State.from_vector(s.to_vector())
+    assert np.allclose(s2.to_vector(), s.to_vector())
+
+
+def test_rk4_exponential():
+    x = rk4_step(lambda t, x: -x, 0.0, np.array([1.0]), 0.1)
+    assert x[0] == pytest.approx(np.exp(-0.1), abs=1e-7)
+
+
+def test_energy_conserved_without_dissipation():
+    cfg = free_cfg(**{"sensors.imu_rate": 10, "sensors.baro_rate": 10})
+    p = no_damping(cfg)
+    x0 = random_state()
+    log = simulate(cfg, idle(), 10.0, x0=x0, body_params=p)
+    e0 = kinetic_energy(x0.nu, p)
+    e = np.array([kinetic_energy(n, p) for n in log.nu])
+    assert np.max(np.abs(e - e0)) / e0 < 1e-6
+
+
+def test_rk4_fourth_order():
+    x0 = random_state()
+
+    def final(dt):
+        cfg = free_cfg(**{"sim.dt": dt, "sensors.imu_rate": 5, "sensors.baro_rate": 5})
+        log = simulate(cfg, OpenLoop(lambda t: ZERO, rate_hz=10.0), 2.0, x0=x0,
+                       body_params=no_damping(cfg))
+        return np.concatenate([log.pos[-1], log.euler[-1], log.nu[-1]])
+
+    dt = 0.05
+    ref = final(dt / 16)
+    e1 = np.linalg.norm(final(dt) - ref)
+    e2 = np.linalg.norm(final(dt / 2) - ref)
+    assert 12 < e1 / e2 < 20
+
+
+@pytest.mark.slow
+def test_quaternion_norm_long_run():
+    cfg = load_config()
+    cmd = Commands(A_m=0.3, A_d=0.1, f=1.0)
+    log = simulate(cfg, OpenLoop(lambda t: cmd), 600.0)
+    assert np.max(np.abs(np.linalg.norm(log.q, axis=1) - 1)) < 1e-9
+
+
+def test_neutral_robot_stays_at_depth():
+    cfg = load_config(overrides={"body.buoyancy_ratio": 1.0})
+    log = simulate(cfg, idle(), 20.0)
+    assert np.max(np.abs(log.pos - log.pos[0])) < 1e-3
+
+
+def test_buoyancy_equilibrium_pitch():
+    cfg = load_config(overrides={"body.buoyancy_ratio": 1.0})
+    x0 = State(pos=np.zeros(3), q=quat_from_euler(0, np.radians(10), 0), nu=np.zeros(6))
+    log = simulate(cfg, idle(), 60.0, x0=x0)
+    assert abs(log.euler[-1, 1]) < abs(log.euler[0, 1]) / 5
+
+
+def test_incompatible_rate_raises():
+    cfg = load_config(overrides={"sensors.imu_rate": 30})
+    with pytest.raises(ValueError):
+        simulate(cfg, idle(), 0.1)
+    with pytest.raises(ValueError):
+        simulate(load_config(), OpenLoop(lambda t: ZERO, rate_hz=30.0), 0.1)
+
+
+def test_controller_called_at_rate():
+    calls = []
+
+    class Spy:
+        rate_hz = 50.0
+
+        def update(self, t, meas):
+            calls.append(t)
+            return ZERO
+
+    simulate(load_config(), Spy(), 1.0)
+    assert len(calls) == 50
+    assert calls[1] - calls[0] == pytest.approx(0.02)
+
+
+def test_log_shapes():
+    log = simulate(load_config(), idle(), 0.5)
+    n = len(log.t)
+    assert log.pos.shape == (n, 3) and log.euler.shape == (n, 3)
+    assert log.nu.shape == (n, 6) and log.commands.shape == (n, 7)
+    assert len(log.sensors) > 0

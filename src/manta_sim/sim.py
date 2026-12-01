@@ -1,0 +1,166 @@
+"""Boucle de simulation RK4 multi-cadence (corps rigide 6 DDL, NED / FRD).
+
+Ordre d'un pas (t = k·dt) :
+ 1. si t tombe sur une période du contrôleur : commandes = controller.update(t, dernières mesures) ;
+ 2. fin_setpoints + apply_servo_limits ; phase par Oscillator (f, ω = 2πf) ;
+ 3. τ = hydro_wrench (tenu constant sur le pas, u = vitesse d'avance au début du pas)
+    + moment de tangage parasite évalué à chaque sous-instant RK4 avec la phase correspondante ;
+ 4. rk4_step sur [pos_dot = R(q)·ν_lin, q_dot, ν_dot] ;
+ 5. renormalisation de q ;
+ 6. échantillonnage des capteurs dont la période tombe sur t+dt.
+Les capteurs sont aussi échantillonnés à t = 0, pour que le contrôleur ait une mesure initiale.
+"""
+from dataclasses import dataclass, field
+from typing import Callable, Protocol
+
+import numpy as np
+
+from manta_sim.actuation import Commands, Oscillator, apply_servo_limits, fin_setpoints
+from manta_sim.body import BodyParams, body_accel, body_params_from_config
+from manta_sim.frames import quat_derivative, quat_normalize, quat_to_euler, quat_to_rot
+from manta_sim.propulsion import hydro_wrench, laws_from_config, pitch_disturbance
+from manta_sim.sensors import Imu, PressureSensor, SensorReadings
+
+
+@dataclass
+class State:
+    pos: np.ndarray  # (3) NED, m
+    q: np.ndarray    # (4) [w,x,y,z], corps -> monde
+    nu: np.ndarray   # (6) vitesses corps FRD [u,v,w,p,q,r]
+
+    def to_vector(self) -> np.ndarray:
+        return np.concatenate([self.pos, self.q, self.nu])
+
+    @classmethod
+    def from_vector(cls, x) -> "State":
+        x = np.asarray(x, dtype=float)
+        return cls(pos=x[0:3].copy(), q=x[3:7].copy(), nu=x[7:13].copy())
+
+
+class Controller(Protocol):
+    rate_hz: float
+
+    def update(self, t: float, meas: SensorReadings) -> Commands: ...
+
+
+class OpenLoop:
+    """Contrôleur en boucle ouverte : commandes = schedule(t), rafraîchies à rate_hz."""
+
+    def __init__(self, schedule: Callable[[float], Commands], rate_hz: float = 50.0):
+        self.schedule = schedule
+        self.rate_hz = rate_hz
+
+    def update(self, t: float, meas: SensorReadings) -> Commands:
+        return self.schedule(t)
+
+
+def rk4_step(fun: Callable[[float, np.ndarray], np.ndarray], t: float, x: np.ndarray, dt: float):
+    k1 = fun(t, x)
+    k2 = fun(t + dt / 2, x + dt / 2 * k1)
+    k3 = fun(t + dt / 2, x + dt / 2 * k2)
+    k4 = fun(t + dt, x + dt * k3)
+    return x + dt / 6 * (k1 + 2 * k2 + 2 * k3 + k4)
+
+
+@dataclass
+class Log:
+    """Une ligne par instant t_k = k·dt (k = 0..N). `commands` : [A_m, A_d, α_m, α_d, θ_m, θ_d, f]
+    actives sur le pas k (la dernière ligne répète l'avant-dernière). `sensors` : une entrée par
+    instant d'échantillonnage d'au moins un capteur (copie des dernières mesures, champ t = instant).
+    `q` : quaternion (après renormalisation)."""
+    t: np.ndarray
+    pos: np.ndarray
+    euler: np.ndarray
+    nu: np.ndarray
+    commands: np.ndarray
+    sensors: list = field(default_factory=list)
+    q: np.ndarray | None = None
+
+
+def _steps_per_period(rate_hz: float, dt: float, name: str) -> int:
+    n = 1.0 / (rate_hz * dt)
+    if n < 1 - 1e-9 or abs(n - round(n)) > 1e-9:
+        raise ValueError(f"{name} : période 1/{rate_hz} Hz non multiple entier de sim.dt = {dt}")
+    return int(round(n))
+
+
+def simulate(cfg: dict, controller: Controller, t_end: float, x0: State | None = None,
+             seed: int = 0, body_params: BodyParams | None = None) -> Log:
+    """Simule t_end secondes. `body_params` (optionnel) remplace body_params_from_config(cfg),
+    p. ex. pour tester sans dissipation (include_damping=False)."""
+    dt = cfg["sim.dt"]
+    n_ctrl = _steps_per_period(controller.rate_hz, dt, "contrôleur")
+    rng = np.random.default_rng(seed)
+    imu = Imu(cfg, rng)
+    baro = PressureSensor(cfg, rng)
+    n_imu = _steps_per_period(imu.rate_hz, dt, "IMU")
+    n_baro = _steps_per_period(baro.rate_hz, dt, "baromètre")
+
+    p = body_params if body_params is not None else body_params_from_config(cfg)
+    laws = laws_from_config(cfg)
+    if x0 is None:
+        x0 = State(np.zeros(3), np.array([1.0, 0, 0, 0]), np.zeros(6))
+    x = x0.to_vector()
+    osc = Oscillator()
+    n_steps = int(round(t_end / dt))
+
+    def tau_fun(tau_h, a_eff, omega, phase0, t0):
+        def tau_at(t):
+            tau = tau_h.copy()
+            tau[4] += pitch_disturbance(a_eff, omega, phase0 + omega * (t - t0), cfg)
+            return tau
+        return tau_at
+
+    def deriv_factory(tau_at):
+        def fun(t, x):
+            q, nu = x[3:7], x[7:13]
+            return np.concatenate([quat_to_rot(q) @ nu[:3], quat_derivative(q, nu[3:]),
+                                   body_accel(nu, q, tau_at(t), p)])
+        return fun
+
+    meas = SensorReadings(0.0, None, None, None, None, None)
+    sensors_log: list[SensorReadings] = []
+
+    def sample(k, tau_at, t0):
+        t = k * dt
+        sampled = False
+        if k % n_imu == 0:
+            q, nu = x[3:7], x[7:13]
+            nu_dot = body_accel(nu, q, tau_at(t), p)
+            meas.gyro, meas.accel, meas.mag, meas.quat = imu.sample(q, nu, nu_dot)
+            sampled = True
+        if k % n_baro == 0:
+            meas.pressure = baro.sample(x[2])
+            sampled = True
+        if sampled:
+            meas.t = t
+            sensors_log.append(SensorReadings(meas.t, meas.gyro, meas.accel, meas.mag,
+                                              meas.quat, meas.pressure))
+
+    t_arr = np.arange(n_steps + 1) * dt
+    X = np.empty((n_steps + 1, 13))
+    cmds = np.zeros((n_steps + 1, 7))
+    cmd = Commands()
+    sample(0, lambda t: np.zeros(6), 0.0)  # mesure initiale (commandes nulles)
+
+    for k in range(n_steps):
+        t = k * dt
+        X[k] = x
+        if k % n_ctrl == 0:
+            cmd = controller.update(t, meas)
+        cmds[k] = [cmd.A_m, cmd.A_d, cmd.alpha_m, cmd.alpha_d, cmd.theta_m, cmd.theta_d, cmd.f]
+        omega = 2 * np.pi * cmd.f
+        fs = apply_servo_limits(fin_setpoints(cmd), omega, cfg)
+        a_eff = (abs(fs.A1) + abs(fs.A2)) / 2  # R4
+        phase0 = osc.phase
+        osc.step(cmd.f, dt)
+        tau_h = hydro_wrench(fs, omega, x[7], laws, cfg)
+        tau_at = tau_fun(tau_h, a_eff, omega, phase0, t)
+        x = rk4_step(deriv_factory(tau_at), t, x, dt)
+        x[3:7] = quat_normalize(x[3:7])
+        sample(k + 1, tau_at, t)
+    X[n_steps] = x
+    cmds[n_steps] = cmds[max(n_steps - 1, 0)]
+
+    return Log(t=t_arr, pos=X[:, 0:3], euler=np.array([quat_to_euler(q) for q in X[:, 3:7]]),
+               nu=X[:, 7:13], commands=cmds, sensors=sensors_log, q=X[:, 3:7].copy())

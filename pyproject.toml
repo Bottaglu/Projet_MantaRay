@@ -17,3 +17,4 @@ where = ["src"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+markers = ["slow: tests longs (> 60 s), à lancer explicitement (pytest -m slow)"]
