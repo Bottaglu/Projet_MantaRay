@@ -44,8 +44,7 @@ def test_rk4_exponential():
 
 
 # Gouvernes à incidence effective (décision 10A) : même à θ = 0 elles amortissent w et q
-# (dissipation) et leur torseur est tenu constant sur le pas (couplage d'ordre 1). Les
-# tests d'énergie et d'ordre de RK4 portent sur le corps seul : gouvernes coupées.
+# (dissipation). Le test d'énergie porte sur le corps seul : gouvernes coupées.
 NO_FINS = {"caudal.c_d": 0.0}
 
 
@@ -59,13 +58,17 @@ def test_energy_conserved_without_dissipation():
     assert np.max(np.abs(e - e0)) / e0 < 1e-6
 
 
-def test_rk4_fourth_order():
+@pytest.mark.parametrize("cmd", [ZERO, Commands(theta_m=0.2, theta_d=0.1)],
+                         ids=["theta0", "theta_nonzero"])
+def test_rk4_fourth_order(cmd):
+    """Gouvernes actives (c_d > 0) : leur torseur dépend de ν, il doit être réévalué à chaque
+    étage RK4 pour garder l'ordre 4 (tenu constant sur le pas, le rapport tombe à ≈ 2)."""
     x0 = random_state()
 
     def final(dt):
-        cfg = free_cfg(**{"sim.dt": dt, "sensors.imu_rate": 5, "sensors.baro_rate": 5},
-                       **NO_FINS)
-        log = simulate(cfg, OpenLoop(lambda t: ZERO, rate_hz=10.0), 2.0, x0=x0,
+        cfg = free_cfg(**{"sim.dt": dt, "sensors.imu_rate": 5, "sensors.baro_rate": 5})
+        assert cfg["caudal.c_d"] > 0
+        log = simulate(cfg, OpenLoop(lambda t: cmd, rate_hz=10.0), 2.0, x0=x0,
                        body_params=no_damping(cfg))
         return np.concatenate([log.pos[-1], log.euler[-1], log.nu[-1]])
 

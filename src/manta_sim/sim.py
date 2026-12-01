@@ -3,8 +3,9 @@
 Ordre d'un pas (t = k·dt) :
  1. si t tombe sur une période du contrôleur : commandes = controller.update(t, dernières mesures) ;
  2. fin_setpoints + apply_servo_limits ; phase par Oscillator (f, ω = 2πf) ;
- 3. τ = hydro_wrench (tenu constant sur le pas, ν = vitesses du corps au début du pas)
-    + moment de tangage parasite évalué à chaque sous-instant RK4 avec la phase correspondante ;
+ 3. τ(t, ν) = hydro_wrench (état des ailerons figé sur le pas, ν de l'étage RK4 : les
+    gouvernes dépendent de l'état, décision 10A) + moment de tangage parasite évalué à
+    chaque sous-instant RK4 avec la phase correspondante ;
  4. rk4_step sur [pos_dot = R(q)·ν_lin, q_dot, ν_dot] ;
  5. renormalisation de q ;
  6. échantillonnage des capteurs dont la période tombe sur t+dt.
@@ -107,9 +108,10 @@ def simulate(cfg: dict, controller: Controller, t_end: float, x0: State | None =
     osc = Oscillator()
     n_steps = int(round(t_end / dt))
 
-    def tau_fun(tau_h, a_eff, omega, phase0, t0):
-        def tau_at(t):
-            tau = tau_h.copy()
+    def tau_fun(fs, a_eff, omega, phase0, t0):
+        """τ(t, ν) : ailerons (fs, ω) constants sur le pas, ν = celui de l'étage RK4."""
+        def tau_at(t, nu):
+            tau = hydro_wrench(fs, omega, nu, laws, cfg)
             tau[4] += pitch_disturbance(a_eff, omega, phase0 + omega * (t - t0), cfg)
             return tau
         return tau_at
@@ -118,7 +120,7 @@ def simulate(cfg: dict, controller: Controller, t_end: float, x0: State | None =
         def fun(t, x):
             q, nu = x[3:7], x[7:13]
             return np.concatenate([quat_to_rot(q) @ nu[:3], quat_derivative(q, nu[3:]),
-                                   body_accel(nu, q, tau_at(t), p)])
+                                   body_accel(nu, q, tau_at(t, nu), p)])
         return fun
 
     meas = SensorReadings(0.0, None, None, None, None, None)
@@ -129,7 +131,7 @@ def simulate(cfg: dict, controller: Controller, t_end: float, x0: State | None =
         sampled = False
         if k % n_imu == 0:
             q, nu = x[3:7], x[7:13]
-            nu_dot = body_accel(nu, q, tau_at(t), p)
+            nu_dot = body_accel(nu, q, tau_at(t, nu), p)
             meas.gyro, meas.accel, meas.mag, meas.quat = imu.sample(q, nu, nu_dot)
             sampled = True
         if k % n_baro == 0:
@@ -145,7 +147,9 @@ def simulate(cfg: dict, controller: Controller, t_end: float, x0: State | None =
     cmds = np.zeros((n_steps + 1, 7))
     fins = np.zeros((n_steps + 1, 6))
     cmd = Commands()
-    sample(0, lambda t: np.zeros(6), 0.0)  # mesure initiale (commandes nulles)
+    # mesure initiale : commandes nulles (ailes immobiles), gouvernes actives avec ν0
+    sample(0, tau_fun(apply_servo_limits(fin_setpoints(cmd), 0.0, cfg), 0.0, 0.0, 0.0, 0.0),
+           0.0)
 
     for k in range(n_steps):
         t = k * dt
@@ -159,8 +163,7 @@ def simulate(cfg: dict, controller: Controller, t_end: float, x0: State | None =
         a_eff = (abs(fs.A1) + abs(fs.A2)) / 2  # R4
         phase0 = osc.phase
         osc.step(cmd.f, dt)
-        tau_h = hydro_wrench(fs, omega, x[7:13], laws, cfg)
-        tau_at = tau_fun(tau_h, a_eff, omega, phase0, t)
+        tau_at = tau_fun(fs, a_eff, omega, phase0, t)
         x = rk4_step(deriv_factory(tau_at), t, x, dt)
         x[3:7] = quat_normalize(x[3:7])
         sample(k + 1, tau_at, t)
