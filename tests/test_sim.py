@@ -46,10 +46,12 @@ def test_rk4_exponential():
 # Gouvernes à incidence effective (décision 10A) : même à θ = 0 elles amortissent w et q
 # (dissipation). Le test d'énergie porte sur le corps seul : gouvernes coupées.
 NO_FINS = {"caudal.c_d": 0.0}
+# Portance corps + ailes (décision 10B) : force non conservative (pas de potentiel), coupée aussi.
+NO_LIFT = {"lift.C_La": 0.0}
 
 
 def test_energy_conserved_without_dissipation():
-    cfg = free_cfg(**{"sensors.imu_rate": 10, "sensors.baro_rate": 10}, **NO_FINS)
+    cfg = free_cfg(**{"sensors.imu_rate": 10, "sensors.baro_rate": 10}, **NO_FINS, **NO_LIFT)
     p = no_damping(cfg)
     x0 = random_state()
     log = simulate(cfg, idle(), 10.0, x0=x0, body_params=p)
@@ -62,11 +64,14 @@ def test_energy_conserved_without_dissipation():
                          ids=["theta0", "theta_nonzero"])
 def test_rk4_fourth_order(cmd):
     """Gouvernes actives (c_d > 0) : leur torseur dépend de ν, il doit être réévalué à chaque
-    étage RK4 pour garder l'ordre 4 (tenu constant sur le pas, le rapport tombe à ≈ 2)."""
+    étage RK4 pour garder l'ordre 4 (tenu constant sur le pas, le rapport tombe à ≈ 2).
+    Portance coupée : sa saturation à ±alpha_max est un coude (C0) voulu, que cet état
+    traverse (α de −113° à −7° sur 2 s) ; avec elle le rapport tombe à ≈ 4,6. Elle est évaluée
+    dans le même tau_at que les gouvernes (test_lift_applied_in_simulation)."""
     x0 = random_state()
 
     def final(dt):
-        cfg = free_cfg(**{"sim.dt": dt, "sensors.imu_rate": 5, "sensors.baro_rate": 5})
+        cfg = free_cfg(**{"sim.dt": dt, "sensors.imu_rate": 5, "sensors.baro_rate": 5}, **NO_LIFT)
         assert cfg["caudal.c_d"] > 0
         log = simulate(cfg, OpenLoop(lambda t: cmd, rate_hz=10.0), 2.0, x0=x0,
                        body_params=no_damping(cfg))
@@ -77,6 +82,17 @@ def test_rk4_fourth_order(cmd):
     e1 = np.linalg.norm(final(dt) - ref)
     e2 = np.linalg.norm(final(dt / 2) - ref)
     assert 12 < e1 / e2 < 20
+
+
+def test_lift_applied_in_simulation():
+    """Glissade nez haut (w > 0) : la portance (décision 10B) pousse vers le haut du corps."""
+    x0 = State(pos=np.zeros(3), q=np.array([1.0, 0, 0, 0]),
+               nu=np.array([0.3, 0, 0.02, 0, 0, 0]))
+    dz = {}
+    for name, ov in (("on", {}), ("off", NO_LIFT)):
+        cfg = free_cfg(**{"sensors.imu_rate": 10, "sensors.baro_rate": 10}, **ov)
+        dz[name] = simulate(cfg, idle(), 0.5, x0=x0).pos[-1, 2]
+    assert dz["on"] < dz["off"] - 1e-3  # NED : z plus petit = plus haut
 
 
 @pytest.mark.slow

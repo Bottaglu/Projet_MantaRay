@@ -4,8 +4,9 @@ Ordre d'un pas (t = k·dt) :
  1. si t tombe sur une période du contrôleur : commandes = controller.update(t, dernières mesures) ;
  2. fin_setpoints + apply_servo_limits ; phase par Oscillator (f, ω = 2πf) ;
  3. τ(t, ν) = hydro_wrench (état des ailerons figé sur le pas, ν de l'étage RK4 : les
-    gouvernes dépendent de l'état, décision 10A) + moment de tangage parasite évalué à
-    chaque sous-instant RK4 avec la phase correspondante ;
+    gouvernes dépendent de l'état, décision 10A) + body_lift(ν) (portance corps + ailes,
+    décision 10B, elle aussi fonction de ν) + moment de tangage parasite, tous évalués à
+    chaque sous-instant RK4 (phase correspondante pour le moment parasite) ;
  4. rk4_step sur [pos_dot = R(q)·ν_lin, q_dot, ν_dot] ;
  5. renormalisation de q ;
  6. échantillonnage des capteurs dont la période tombe sur t+dt.
@@ -20,6 +21,7 @@ import numpy as np
 from manta_sim.actuation import Commands, Oscillator, apply_servo_limits, fin_setpoints
 from manta_sim.body import BodyParams, body_accel, body_params_from_config
 from manta_sim.frames import quat_derivative, quat_normalize, quat_to_euler, quat_to_rot
+from manta_sim.lift import body_lift
 from manta_sim.propulsion import hydro_wrench, laws_from_config, pitch_disturbance
 from manta_sim.sensors import Imu, PressureSensor, SensorReadings
 
@@ -111,7 +113,7 @@ def simulate(cfg: dict, controller: Controller, t_end: float, x0: State | None =
     def tau_fun(fs, a_eff, omega, phase0, t0):
         """τ(t, ν) : ailerons (fs, ω) constants sur le pas, ν = celui de l'étage RK4."""
         def tau_at(t, nu):
-            tau = hydro_wrench(fs, omega, nu, laws, cfg)
+            tau = hydro_wrench(fs, omega, nu, laws, cfg) + body_lift(nu, cfg)
             tau[4] += pitch_disturbance(a_eff, omega, phase0 + omega * (t - t0), cfg)
             return tau
         return tau_at

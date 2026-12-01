@@ -90,11 +90,17 @@ body:
       incertitude: [0.5, 1.5]
       source: "ESTIMATION ±50 % : ellipsoïde aplati (formes de Lamb), module du coefficient"
     # Masse ajoutée stockée en MAGNITUDE POSITIVE (Task 5 : M_A = diag(valeurs), inertie ajoutée positive). Z_ẇ = 8/3·ρ·r³, r≈0.11 m (disque équivalent, mouvement normal) = 3.5 kg
+    # Plage élargie (spec décision 10C) : du « disque 22 cm » (corps seul, −50 % : 1.75 kg) à la
+    # « plaque elliptique incluant les ailes » : m = (4/3)·π·ρ·a·b²/E(k), demi-axes a = 0.62/2 = 0.31 m
+    # (envergure), b = 0.26/2 = 0.13 m (longueur), k = √(1 − b²/a²) = 0.908, E(k) = 1.162 (intégrale
+    # elliptique complète de 2e espèce ; E = π/2 redonne le disque 8/3·ρ·r³)
+    # → 4.189·1000·0.31·0.0169/1.162 = 18.9 kg. Borne haute surestimée : l'ellipse (0.127 m²) couvre
+    # plus que la surface en plan réelle (0.092 m², voir lift.S_ref) et les ailes sont souples.
     w:
       valeur: 3.5
       unite: "kg"
-      incertitude: [1.75, 5.25]
-      source: "ESTIMATION ±50 % : ellipsoïde aplati (formes de Lamb), module du coefficient"
+      incertitude: [1.75, 18.9]
+      source: "ESTIMATION : disque 22 cm (corps seul) ; plage jusqu'à la plaque elliptique 0,62 × 0,26 m incluant les ailes (Bianchi 2023 §2.5 fig. 7)"
     # Masse ajoutée stockée en MAGNITUDE POSITIVE (Task 5 : M_A = diag(valeurs), inertie ajoutée positive). K_ṗ = 0.25·Ixx = 0.25·0.00375 = 0.00094, arrondi 0.001 kg.m2 (coefficient 0.25 deviné, ellipsoïde aplati)
     p:
       valeur: 0.001
@@ -240,6 +246,60 @@ propulsion:
     unite: "-"
     incertitude: [0, 1]
     source: "Spec §5.5 (désactivable)"
+
+lift:
+  # Portance corps + ailes dans le plan x-z (spec décision 10B), src/manta_sim/lift.py :
+  # L = ½·ρ·S_ref·C_Lα·V²·α_sat, normale à la vitesse locale au point x_ac.
+  # Surface en plan : silhouette (canal alpha) de la photo Bianchi 2023 §2.5 fig. 7 (PDF p. 10,
+  # image 604×258 px), échelle 0.62 m / 586 px = 1.058 mm/px en envergure et 0.26 m / 242 px =
+  # 1.074 mm/px en longueur → 80 954 px × 1.058e-3 × 1.074e-3 = 0.0920 m² (corps 0.0428 m² + ailes
+  # 0.0492 m²). Contrôle à la main : corps ≈ 0.185·0.26 = 0.048 m², ailes ≈ 2·½·0.2175·0.21 = 0.046 m².
+  # Plage : 0.0846 m² si les deux panneaux arrière (probablement les gouvernes caudales, déjà
+  # modélisées par caudal.c_d) sont retirés ; 0.10 m² pour l'ombre et la perspective de la photo.
+  S_ref:
+    valeur: 0.092
+    unite: "m2"
+    incertitude: [0.084, 0.10]
+    source: "ESTIMATION : surface en plan mesurée sur la photo Bianchi 2023 §2.5 fig. 7"
+  # Helmbold (aile à faible allongement) : C_Lα = π·AR/(1 + √(1 + (AR/2)²)), AR = b²/S
+  # = 0.62²/0.092 = 4.18 → π·4.18/(1 + √(1 + 2.089²)) = 13.13/3.316 = 3.96 /rad.
+  # Plage : borne basse = corps seul, ailes souples sans portance (AR = 0.185²/0.0428 = 0.80
+  # → 1.21 /rad) ; borne haute = S sans les panneaux arrière (AR = 0.62²/0.0846 = 4.54 → 4.10 /rad).
+  C_La:
+    valeur: 3.96
+    unite: "1/rad"
+    incertitude: [1.2, 4.1]
+    source: "ESTIMATION : formule de Helmbold, AR = b²/S_ref (Bianchi 2023 §2.5 fig. 7)"
+  # x_ac = distance du centre de poussée DERRIÈRE le CdM (x_ac > 0 : derrière, stabilisant).
+  # Centre de poussée = quart de corde de la corde moyenne aérodynamique (CMA) de toute la surface
+  # en plan (corps + ailes), mesurée colonne par colonne sur la silhouette de la fig. 7 (corde c(y),
+  # bord d'attaque X_LE(y), X compté vers l'avant depuis la mi-longueur) :
+  #   CMA = (2/S)∫c² dy = 0.189 m ; X_LE,CMA = (2/S)∫c·X_LE dy = 0.104 m (DATCOM) ;
+  #   X_ac = X_LE,CMA − CMA/4 = 0.104 − 0.047 = 0.057 m EN AVANT de la mi-longueur
+  #   (pondération en c² : 0.060 m ; ailes seules 0.054 m, corps seul 0.061 m).
+  # Avant du robot = bas de la photo (moyeux des servos des ailes et tiges de bord d'attaque aux
+  # coins inférieurs ; deux panneaux séparés en haut = gouvernes caudales). Avec l'orientation
+  # inverse on obtiendrait X_ac = 0.038 m en avant : dans les deux cas le quart de corde est devant
+  # le milieu (il est toujours devant le centroïde de surface, ici à ±0.009 m du milieu).
+  # Position longitudinale du CdM INCONNUE (Bianchi donne seulement CdM aligné verticalement avec
+  # le CdC) : supposée à mi-longueur comme pour geometry.b_c, ±0.03 m (≈ ±L/9).
+  # → nominal x_ac = 0 − 0.057 = −0.057 m (centre de poussée DEVANT le CdM : déstabilisant).
+  # Plage : X_CdM ∈ [−0.03, +0.03], X_ac ∈ [0.038, 0.060] → x_ac ∈ [−0.03 − 0.060, 0.03 − 0.038]
+  # = [−0.090, −0.008], arrondie à [−0.09, 0.0]. Le quart de corde de CMA est la théorie des ailes
+  # minces ; la souplesse des ailes et l'épaisseur du corps (78 mm) peuvent le déplacer : à caler
+  # en bassin (oscillation lente de tangage, glissade). Valeur NON choisie pour passer les tests.
+  x_ac:
+    valeur: -0.057
+    unite: "m"
+    incertitude: [-0.09, 0.0]
+    source: "ESTIMATION : quart de corde de la CMA sur la photo Bianchi 2023 §2.5 fig. 7, CdM supposé à mi-longueur ±0.03 m"
+  # Saturation de l'incidence : une plaque à faible allongement décroche vers 20–30° ; au-delà la
+  # loi linéaire n'est plus valable (plan, Review Focus 4).
+  alpha_max:
+    valeur: 20
+    unite: "deg"
+    incertitude: [15, 30]
+    source: "ESTIMATION : décrochage d'une plaque à faible allongement (20–30°)"
 
 servo:
   max_angle:
