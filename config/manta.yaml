@@ -292,4 +292,69 @@ geometry:
     incertitude: [0.04, 0.15]
     source: "ESTIMATION (CAO non figée) ; ordre de grandeur depuis les dimensions Bianchi 2023 §2 ; sens exact des symboles à confirmer par Lucien"
 
-# sensors : ajouté par la Task 6 (datasheets BNO055 / MS5837-30BA)
+sensors:
+  imu_rate:
+    valeur: 100
+    unite: "Hz"
+    incertitude: [50, 100]
+    source: "Datasheet BNO055 (Bosch BST-BNO055-DS000) — valeur à vérifier"
+  # 0,014 °/s/√Hz = 2,443e-4 rad/s/√Hz (unité non convertie par config.py, donc stockée en rad)
+  gyro_noise_density:
+    valeur: 0.0002443
+    unite: "rad/s/sqrt(Hz)"
+    incertitude: [1.7e-4, 5.2e-4]
+    source: "Datasheet BNO055 (Bosch BST-BNO055-DS000) — valeur à vérifier"
+  # 150 µg/√Hz × 9,81 = 1,4715e-3 m/s2/√Hz
+  accel_noise_density:
+    valeur: 0.0014715
+    unite: "m/s2/sqrt(Hz)"
+    incertitude: [1.0e-3, 3.0e-3]
+    source: "Datasheet BNO055 (Bosch BST-BNO055-DS000) — valeur à vérifier"
+  # biais gyro au démarrage tiré uniformément dans ±gyro_bias_max (rad/s après conversion)
+  gyro_bias_max:
+    valeur: 1.0
+    unite: "deg/s"
+    incertitude: [0.5, 3.0]
+    source: "Datasheet BNO055 (Bosch BST-BNO055-DS000) — valeur à vérifier"
+  # bruit d'orientation fusionnée, écart-type par axe (interprétation de « ±1° » : ESTIMATION)
+  quat_noise_std:
+    valeur: 1.0
+    unite: "deg"
+    incertitude: [0.5, 3.0]
+    source: "Datasheet BNO055 (Bosch BST-BNO055-DS000) — valeur à vérifier"
+  bias_on:
+    valeur: 1
+    unite: "-"
+    incertitude: [0, 1]
+    source: "Interrupteur de test (1 = biais de démarrage actif)"
+  mag_on:
+    valeur: 0
+    unite: "-"
+    incertitude: [0, 1]
+    source: "Bianchi 2023 : magnétomètre inutilisable près des servos"
+  mag_noise_std:
+    valeur: 1e-06
+    unite: "T"
+    incertitude: [5e-7, 5e-6]
+    source: "ESTIMATION (ordre de grandeur BNO055, valeur à vérifier)"
+  mag_earth_n:
+    valeur: 2.2e-05
+    unite: "T"
+    incertitude: [0.15e-4, 0.30e-4]
+    source: "ESTIMATION (champ terrestre Brest approx., composante nord NED)"
+  mag_earth_d:
+    valeur: 4.2e-05
+    unite: "T"
+    incertitude: [0.35e-4, 0.50e-4]
+    source: "ESTIMATION (champ terrestre Brest approx., composante bas NED)"
+  baro_rate:
+    valeur: 50
+    unite: "Hz"
+    incertitude: [10, 50]
+    source: "Datasheet MS5837-30BA (TE) — valeur à vérifier"
+  # résolution 0,2 mbar = 20 Pa (≈ 2 mm d'eau) prise comme écart-type de bruit : ESTIMATION
+  baro_noise_std:
+    valeur: 20.0
+    unite: "Pa"
+    incertitude: [10, 40]
+    source: "Datasheet MS5837-30BA (TE) — valeur à vérifier"
