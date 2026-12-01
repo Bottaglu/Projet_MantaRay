@@ -1,0 +1,288 @@
+# Configuration du simulateur MANTA. Unités SI, sauf angles en degrés (convertis au chargement).
+# Chaque entrée : valeur, unite, incertitude [min, max], source.
+
+env:
+  rho:
+    valeur: 1000
+    unite: "kg/m3"
+    incertitude: [990, 1030]
+    source: "Eau douce (bassin ENSTA) ; valeur usuelle"
+  g:
+    valeur: 9.81
+    unite: "m/s2"
+    incertitude: [9.78, 9.83]
+    source: "Valeur usuelle"
+  p_atm:
+    valeur: 101325
+    unite: "Pa"
+    incertitude: [95000, 105000]
+    source: "Pression atmosphérique normale ; varie avec la météo"
+
+sim:
+  dt:
+    valeur: 0.001
+    unite: "s"
+    incertitude: [0.0001, 0.01]
+    source: "Spec §6 (pas d'intégration)"
+
+body:
+  mass:
+    valeur: 1.86
+    unite: "kg"
+    incertitude: [1.8, 1.92]
+    source: "Bianchi 2023 §2 (robot complet, flottabilité neutre)"
+  length:
+    valeur: 0.26
+    unite: "m"
+    incertitude: [0.25, 0.27]
+    source: "Bianchi 2023 §2"
+  width_no_fins:
+    valeur: 0.185
+    unite: "m"
+    incertitude: [0.17, 0.2]
+    source: "Bianchi 2023 §2 ; largeur sans ailes : Scudeletti 2026 fig. 2"
+  thickness:
+    valeur: 0.078
+    unite: "m"
+    incertitude: [0.07, 0.085]
+    source: "Bianchi 2023 §2"
+  buoyancy_ratio:
+    valeur: 1.0
+    unite: "-"
+    incertitude: [0.98, 1.02]
+    source: "Bianchi 2023 §2 (flottabilité neutre)"
+  z_g:
+    valeur: 0.005
+    unite: "m"
+    incertitude: [0, 0.02]
+    source: "ESTIMATION (CdM aligné sous le CdP, Bianchi 2023 §2)"
+  inertia:
+    # Ixx = m/5*(b^2+c^2), m=1.86 kg, demi-axes a=L/2=0.13, b=l/2=0.0925, c=e/2=0.039 m
+    xx:
+      valeur: 0.00375
+      unite: "kg.m2"
+      incertitude: [0.00187, 0.00562]
+      source: "ESTIMATION ±50 % : ellipsoïde plein"
+    # Iyy = m/5*(a^2+c^2), m=1.86 kg, demi-axes a=L/2=0.13, b=l/2=0.0925, c=e/2=0.039 m
+    yy:
+      valeur: 0.00685
+      unite: "kg.m2"
+      incertitude: [0.00343, 0.01028]
+      source: "ESTIMATION ±50 % : ellipsoïde plein"
+    # Izz = m/5*(a^2+b^2), m=1.86 kg, demi-axes a=L/2=0.13, b=l/2=0.0925, c=e/2=0.039 m
+    zz:
+      valeur: 0.00947
+      unite: "kg.m2"
+      incertitude: [0.00473, 0.0142]
+      source: "ESTIMATION ±50 % : ellipsoïde plein"
+  added_mass:
+    # X_u̇ ≈ 0.16 m : ellipsoïde allongé selon x (coefficient de Lamb k1 ≈ 0.16 pour a/b≈1.4, c/b≈0.4) ; ordre de grandeur
+    u:
+      valeur: 0.3
+      unite: "kg"
+      incertitude: [0.15, 0.44999999999999996]
+      source: "ESTIMATION ±50 % : ellipsoïde aplati (formes de Lamb), module du coefficient"
+    # Y_v̇ ≈ 0.5 m : mouvement latéral de l'ellipsoïde aplati (Lamb k2) ; ordre de grandeur
+    v:
+      valeur: 1.0
+      unite: "kg"
+      incertitude: [0.5, 1.5]
+      source: "ESTIMATION ±50 % : ellipsoïde aplati (formes de Lamb), module du coefficient"
+    # Z_ẇ ≈ 8/3 ρ r^3 avec r≈0.11 m (disque équivalent, mouvement normal au plan) ≈ 3.5 kg, arrondi
+    w:
+      valeur: 3.0
+      unite: "kg"
+      incertitude: [1.5, 4.5]
+      source: "ESTIMATION ±50 % : ellipsoïde aplati (formes de Lamb), module du coefficient"
+    # K_ṗ ≈ 0.25 Ixx ; ellipsoïde aplati
+    p:
+      valeur: 0.001
+      unite: "kg.m2"
+      incertitude: [0.0005, 0.0015]
+      source: "ESTIMATION ±50 % : ellipsoïde aplati (formes de Lamb), module du coefficient"
+    # M_q̇ ≈ 0.3 Iyy ; ellipsoïde aplati
+    q:
+      valeur: 0.002
+      unite: "kg.m2"
+      incertitude: [0.001, 0.003]
+      source: "ESTIMATION ±50 % : ellipsoïde aplati (formes de Lamb), module du coefficient"
+    # N_ṙ ≈ 0.3 Izz ; ellipsoïde aplati
+    r:
+      valeur: 0.003
+      unite: "kg.m2"
+      incertitude: [0.0015, 0.0045000000000000005]
+      source: "ESTIMATION ±50 % : ellipsoïde aplati (formes de Lamb), module du coefficient"
+  drag_lin:
+    # ≈ 2·ζ·sqrt(k m) ; ordre de grandeur
+    u:
+      valeur: 1.0
+      unite: "N.s/m"
+      incertitude: [0.5, 2.0]
+      source: "ESTIMATION plage ×0.5…×2 : ordre de grandeur plaque/ellipsoïde"
+    # idem, surface latérale plus grande
+    v:
+      valeur: 3.0
+      unite: "N.s/m"
+      incertitude: [1.5, 6.0]
+      source: "ESTIMATION plage ×0.5…×2 : ordre de grandeur plaque/ellipsoïde"
+    # idem, surface plane (face au flux)
+    w:
+      valeur: 6.0
+      unite: "N.s/m"
+      incertitude: [3.0, 12.0]
+      source: "ESTIMATION plage ×0.5…×2 : ordre de grandeur plaque/ellipsoïde"
+    # ordre de grandeur
+    p:
+      valeur: 0.02
+      unite: "N.m.s"
+      incertitude: [0.01, 0.04]
+      source: "ESTIMATION plage ×0.5…×2 : ordre de grandeur plaque/ellipsoïde"
+    # ordre de grandeur
+    q:
+      valeur: 0.05
+      unite: "N.m.s"
+      incertitude: [0.025, 0.1]
+      source: "ESTIMATION plage ×0.5…×2 : ordre de grandeur plaque/ellipsoïde"
+    # ordre de grandeur
+    r:
+      valeur: 0.05
+      unite: "N.m.s"
+      incertitude: [0.025, 0.1]
+      source: "ESTIMATION plage ×0.5…×2 : ordre de grandeur plaque/ellipsoïde"
+  drag_quad:
+    # ½·ρ·S·C_D, S=π/4·l·e≈0.0113 m², C_D≈0.3 → 1.7
+    u:
+      valeur: 1.7
+      unite: "kg/m"
+      incertitude: [0.85, 3.4]
+      source: "ESTIMATION plage ×0.5…×2 : ordre de grandeur plaque/ellipsoïde"
+    # ½·ρ·S·C_D, S=π/4·L·e≈0.0159 m², C_D≈1.0 → 8
+    v:
+      valeur: 8.0
+      unite: "kg/m"
+      incertitude: [4.0, 16.0]
+      source: "ESTIMATION plage ×0.5…×2 : ordre de grandeur plaque/ellipsoïde"
+    # ½·ρ·S·C_D, S=π/4·L·l≈0.0378 m², C_D≈1.2 → 22.7
+    w:
+      valeur: 22.0
+      unite: "kg/m"
+      incertitude: [11.0, 44.0]
+      source: "ESTIMATION plage ×0.5…×2 : ordre de grandeur plaque/ellipsoïde"
+    # ordre de grandeur (½ρ·C_D·S·bras^3)
+    p:
+      valeur: 0.05
+      unite: "kg.m2"
+      incertitude: [0.025, 0.1]
+      source: "ESTIMATION plage ×0.5…×2 : ordre de grandeur plaque/ellipsoïde"
+    # ordre de grandeur
+    q:
+      valeur: 0.1
+      unite: "kg.m2"
+      incertitude: [0.05, 0.2]
+      source: "ESTIMATION plage ×0.5…×2 : ordre de grandeur plaque/ellipsoïde"
+    # ordre de grandeur
+    r:
+      valeur: 0.1
+      unite: "kg.m2"
+      incertitude: [0.05, 0.2]
+      source: "ESTIMATION plage ×0.5…×2 : ordre de grandeur plaque/ellipsoïde"
+
+propulsion:
+  # PLACEHOLDER
+  k_x:
+    valeur: 1.0
+    unite: "N"
+    incertitude: [0, 1000]
+    source: "ESTIMATION provisoire — recalée Task 8 (calage Bianchi 2023 §3.2)"
+  # PLACEHOLDER
+  k_yz:
+    valeur: 1.0
+    unite: "N"
+    incertitude: [0, 1000]
+    source: "ESTIMATION provisoire — recalée Task 8 (calage Bianchi 2023 §3.2)"
+  # PLACEHOLDER
+  k_le:
+    valeur: 1.0
+    unite: "N"
+    incertitude: [0, 1000]
+    source: "ESTIMATION provisoire — recalée Task 8 (calage Bianchi 2023 §3.2)"
+  a:
+    valeur: 2
+    unite: "-"
+    incertitude: [2, 2]
+    source: "Spec §5.4"
+  b:
+    valeur: 2
+    unite: "-"
+    incertitude: [2, 3]
+    source: "Spec §5.4"
+  # PLACEHOLDER
+  c_pitch:
+    valeur: 0.001
+    unite: "N.m.s2"
+    incertitude: [0, 1000]
+    source: "ESTIMATION provisoire — recalée Task 8 (calage Bianchi 2023 §3.2)"
+  pitch_disturbance_on:
+    valeur: 1
+    unite: "-"
+    incertitude: [0, 1]
+    source: "Spec §5.5 (désactivable)"
+
+servo:
+  max_angle:
+    valeur: 60
+    unite: "deg"
+    incertitude: [30, 60]
+    source: "Code Polimi BMF.yaml (±60°)"
+  max_rate:
+    valeur: 300
+    unite: "deg/s"
+    incertitude: [300, 353]
+    source: "Maffi 2022 tab. 3.2 (0.20–0.17 s/60°)"
+
+caudal:
+  max_angle:
+    valeur: 40
+    unite: "deg"
+    incertitude: [20, 45]
+    source: "Code Polimi BMF.yaml"
+  # ½·1000·0.005·1.2 = 3.0
+  c_d:
+    valeur: 3.0
+    unite: "kg/m"
+    incertitude: [1.5, 6.0]
+    source: "ESTIMATION ½·ρ·S·C_D avec S≈0.005 m², C_D≈1.2 → 3 ; plage ×0.5…×2"
+
+geometry:
+  a_p:
+    valeur: 0.1
+    unite: "m"
+    incertitude: [0.05, 0.2]
+    source: "ESTIMATION (CAO non figée) ; ordre de grandeur depuis les dimensions Bianchi 2023 §2 ; sens exact des symboles à confirmer par Lucien"
+  b_p:
+    valeur: 0.2
+    unite: "m"
+    incertitude: [0.1, 0.3]
+    source: "ESTIMATION (CAO non figée) ; ordre de grandeur depuis les dimensions Bianchi 2023 §2 ; sens exact des symboles à confirmer par Lucien"
+  a_c:
+    valeur: 0.03
+    unite: "m"
+    incertitude: [0.01, 0.06]
+    source: "ESTIMATION (CAO non figée) ; ordre de grandeur depuis les dimensions Bianchi 2023 §2 ; sens exact des symboles à confirmer par Lucien"
+  b_c:
+    valeur: 0.05
+    unite: "m"
+    incertitude: [0.02, 0.1]
+    source: "ESTIMATION (CAO non figée) ; ordre de grandeur depuis les dimensions Bianchi 2023 §2 ; sens exact des symboles à confirmer par Lucien"
+  l_c:
+    valeur: 0.15
+    unite: "m"
+    incertitude: [0.08, 0.25]
+    source: "ESTIMATION (CAO non figée) ; ordre de grandeur depuis les dimensions Bianchi 2023 §2 ; sens exact des symboles à confirmer par Lucien"
+  d_le:
+    valeur: 0.09
+    unite: "m"
+    incertitude: [0.04, 0.15]
+    source: "ESTIMATION (CAO non figée) ; ordre de grandeur depuis les dimensions Bianchi 2023 §2 ; sens exact des symboles à confirmer par Lucien"
+
+# sensors : ajouté par la Task 6 (datasheets BNO055 / MS5837-30BA)

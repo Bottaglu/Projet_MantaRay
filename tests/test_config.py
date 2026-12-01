@@ -1,0 +1,55 @@
+import numpy as np
+import pytest
+import yaml
+
+from manta_sim.config import DEFAULT_PATH, bounds, load_config
+
+
+def _leaves(node, prefix=""):
+    if isinstance(node, dict) and "valeur" not in node:
+        for k, v in node.items():
+            yield from _leaves(v, f"{prefix}{k}.")
+    else:
+        yield prefix.rstrip("."), node
+
+
+def test_deg_converted_to_rad():
+    assert load_config()["servo.max_angle"] == pytest.approx(np.deg2rad(60))
+    assert load_config()["servo.max_rate"] == pytest.approx(np.deg2rad(300))
+
+
+def test_every_entry_is_sourced():
+    with open(DEFAULT_PATH, encoding="utf-8") as f:
+        raw = yaml.safe_load(f)
+    leaves = list(_leaves(raw))
+    assert len(leaves) > 30
+    for name, leaf in leaves:
+        for field in ("valeur", "unite", "incertitude", "source"):
+            assert field in leaf, f"{name}: champ {field} manquant"
+        assert str(leaf["source"]).strip(), f"{name}: source vide"
+
+
+def test_value_outside_bounds_rejected(tmp_path):
+    p = tmp_path / "bad.yaml"
+    p.write_text(
+        "x:\n  valeur: 5\n  unite: m\n  incertitude: [0, 1]\n  source: test\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError):
+        load_config(p)
+
+
+def test_missing_field_rejected(tmp_path):
+    p = tmp_path / "bad.yaml"
+    p.write_text("x:\n  valeur: 5\n  unite: m\n  source: test\n", encoding="utf-8")
+    with pytest.raises(ValueError):
+        load_config(p)
+
+
+def test_overrides_applied():
+    assert load_config(overrides={"propulsion.b": 3.0})["propulsion.b"] == 3.0
+
+
+def test_bounds_in_si():
+    lo, hi = bounds()["servo.max_rate"]
+    assert (lo, hi) == pytest.approx((np.deg2rad(300), np.deg2rad(353)))
