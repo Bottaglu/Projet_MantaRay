@@ -65,19 +65,19 @@ def test_energy_conserved_without_dissipation():
 def test_rk4_fourth_order(cmd):
     """Gouvernes actives (c_d > 0) : leur torseur dépend de ν, il doit être réévalué à chaque
     étage RK4 pour garder l'ordre 4 (tenu constant sur le pas, le rapport tombe à ≈ 2).
-    Portance coupée : sa saturation à ±alpha_max est un coude (C0) voulu, que cet état
-    traverse (α de −113° à −7° sur 2 s) ; avec elle le rapport tombe à ≈ 4,6. Elle est évaluée
-    dans le même tau_at que les gouvernes (test_lift_applied_in_simulation)."""
+    Portance active (loi sin α·cos α sans coude) : elle dépend aussi de ν, même exigence.
+    dt = 0,025 s : la portance raidit le système et, à dt = 0,05 s, on est encore hors du régime
+    asymptotique (rapports 11,3 → 13,4 → 14,6 pour dt = 0,05 → 0,025 → 0,0125, référence dt/64)."""
     x0 = random_state()
 
     def final(dt):
-        cfg = free_cfg(**{"sim.dt": dt, "sensors.imu_rate": 5, "sensors.baro_rate": 5}, **NO_LIFT)
-        assert cfg["caudal.c_d"] > 0
+        cfg = free_cfg(**{"sim.dt": dt, "sensors.imu_rate": 5, "sensors.baro_rate": 5})
+        assert cfg["caudal.c_d"] > 0 and cfg["lift.C_La"] > 0
         log = simulate(cfg, OpenLoop(lambda t: cmd, rate_hz=10.0), 2.0, x0=x0,
                        body_params=no_damping(cfg))
         return np.concatenate([log.pos[-1], log.euler[-1], log.nu[-1]])
 
-    dt = 0.05
+    dt = 0.025
     ref = final(dt / 16)
     e1 = np.linalg.norm(final(dt) - ref)
     e2 = np.linalg.norm(final(dt / 2) - ref)

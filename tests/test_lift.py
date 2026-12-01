@@ -1,4 +1,5 @@
-"""Portance corps + ailes (spec décision 10B), FRD au CdM.
+"""Portance corps + ailes (spec décision 10B et précisions : centre de surface, atan,
+loi de plaque plane sin α·cos α), FRD au CdM.
 
 Convention vérifiée en Task 9 : nez haut en nage avant ⇔ w > 0 (FRD) ; un moment de rappel
 pour un nez haut est M_y < 0.
@@ -59,7 +60,8 @@ def test_lift_magnitude():
     cfg = load_config()
     a, V = 5 * DEG, 0.4
     tau = body_lift(nu_incidence(a, V), cfg)
-    L = 0.5 * cfg["env.rho"] * cfg["lift.S_ref"] * cfg["lift.C_La"] * V ** 2 * a
+    L = 0.5 * cfg["env.rho"] * cfg["lift.S_ref"] * cfg["lift.C_La"] * V ** 2 \
+        * math.sin(a) * math.cos(a)
     assert np.linalg.norm(tau[:3]) == pytest.approx(L)
 
 
@@ -75,12 +77,48 @@ def test_pitch_rate_damped_when_ac_behind():
     assert body_lift(nu, cfg_with(x_ac=0.03))[4] < 0
 
 
-def test_alpha_saturated():
-    cfg = cfg_with(alpha_max=20 * DEG)
-    L60 = np.linalg.norm(body_lift(nu_incidence(60 * DEG), cfg)[:3])
-    L20 = np.linalg.norm(body_lift(nu_incidence(20 * DEG), cfg)[:3])
-    assert np.isfinite(L60)
-    assert L60 == pytest.approx(L20)
+def test_flat_plate_law_zero_at_90_deg():
+    """C_L = C_Lα·sin α·cos α : portance nulle à 90° (u = 0 exactement et u ≈ 0)."""
+    cfg = load_config()
+    for nu in ([0.0, 0, 0.3, 0, 0, 0], [1e-9, 0, 0.3, 0, 0, 0], [-1e-9, 0, -0.3, 0, 0, 0]):
+        tau = body_lift(np.asarray(nu), cfg)
+        assert np.all(np.isfinite(tau))
+        assert np.allclose(tau, 0.0, atol=1e-6)  # continu : ∝ u·w, ≈ 5e-8 N à u = 1e-9
+
+
+def test_pure_heave_no_spurious_thrust():
+    """Pilonnement pur (u = 0) : aucune force d'avance F_x, ni aucune autre composante."""
+    cfg = load_config()
+    for w in (0.3, -0.3):
+        tau = body_lift(np.array([0.0, 0, w, 0, 0, 0]), cfg)
+        assert tau[0] == 0.0
+        assert np.all(tau == 0.0)
+
+
+def test_flat_plate_law_small_angle_slope():
+    """Aux petits angles, même pente C_Lα que la loi linéaire ½ρ·S·C_Lα·V²·α."""
+    cfg = load_config()
+    V = 0.4
+    k = 0.5 * cfg["env.rho"] * cfg["lift.S_ref"] * cfg["lift.C_La"] * V ** 2
+    for a in (1e-3, 1 * DEG):
+        L = np.linalg.norm(body_lift(nu_incidence(a, V), cfg)[:3])
+        assert L == pytest.approx(k * a, rel=1e-3)
+    a = 30 * DEG
+    L = np.linalg.norm(body_lift(nu_incidence(a, V), cfg)[:3])
+    assert L == pytest.approx(k * math.sin(a) * math.cos(a))
+
+
+@pytest.mark.parametrize("w", [0.03, -0.03])
+def test_reverse_flow_lift_opposes_heave(w):
+    """Marche arrière (u < 0) : F_z est de signe opposé à w (amortissement du pilonnement)."""
+    tau = body_lift(np.array([-0.4, 0, w, 0, 0, 0]), cfg_with(x_ac=0.0))
+    assert tau[2] * w < 0
+
+
+@pytest.mark.parametrize("w", [0.03, -0.03])
+def test_forward_flow_lift_opposes_heave(w):
+    tau = body_lift(np.array([0.4, 0, w, 0, 0, 0]), cfg_with(x_ac=0.0))
+    assert tau[2] * w < 0
 
 
 def test_lift_off_when_C_La_zero():
