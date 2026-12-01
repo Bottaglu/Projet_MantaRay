@@ -31,15 +31,20 @@ def laws(cfg):
     return laws_from_config(cfg)
 
 
+def nu_fwd(u):
+    """ν FRD [u, v, w, p, q, r] en translation pure selon x."""
+    return np.array([u, 0.0, 0.0, 0.0, 0.0, 0.0])
+
+
 def wrench(cfg, laws, omega=2 * math.pi, u=0.0, **cmd):
-    return hydro_wrench(fin_setpoints(Commands(**cmd)), omega, u, laws, cfg)
+    return hydro_wrench(fin_setpoints(Commands(**cmd)), omega, nu_fwd(u), laws, cfg)
 
 
 def test_power_law_uses_abs_amplitude(cfg, laws):
     v = PowerLaw(1, 2, 2.5)(abs(-0.3), 2.0)
     assert math.isfinite(v) and v > 0
     fs = FinState(A1=0.4, A2=-0.3, alpha_u1=0.1, alpha_u2=-0.2, theta1=0.1, theta2=0.2)
-    assert not np.any(np.isnan(hydro_wrench(fs, 3.0, 0.2, laws, cfg)))
+    assert not np.any(np.isnan(hydro_wrench(fs, 3.0, nu_fwd(0.2), laws, cfg)))
 
 
 def test_zero_frequency_zero_force(cfg, laws):
@@ -90,8 +95,8 @@ def test_pitch_disturbance_scaling(cfg):
 
 def test_hydro_wrench_is_paper_wrench_in_frd(cfg, laws):
     fs = FinState(A1=0.4, A2=-0.3, alpha_u1=0.1, alpha_u2=-0.2, theta1=0.1, theta2=0.2)
-    assert np.allclose(hydro_wrench(fs, 3.0, 0.2, laws, cfg),
-                       paper_to_body(paper_wrench(fs, 3.0, 0.2, laws, cfg)))
+    assert np.allclose(hydro_wrench(fs, 3.0, nu_fwd(0.2), laws, cfg),
+                       paper_to_body(paper_wrench(fs, 3.0, nu_fwd(0.2), laws, cfg)))
 
 
 def test_moments_match_paper_eqs():
@@ -110,7 +115,7 @@ def test_moments_match_paper_eqs():
         au1, au2, t1, t2 = rng.uniform(-0.7, 0.7, 4)
         om, u = rng.uniform(0.5, 10.0), rng.uniform(-0.5, 0.5)
         fs = FinState(A1, A2, au1, au2, t1, t2)
-        w = paper_wrench(fs, om, u, laws, cfg)
+        w = paper_wrench(fs, om, nu_fwd(u), laws, cfg)
 
         a_p, b_p, a_c, b_c, l_c, d_le = g
         fx1, fx2 = laws.f_x(abs(A1), om), laws.f_x(abs(A2), om)
@@ -129,6 +134,74 @@ def test_moments_match_paper_eqs():
         eq6_corr = (-d_le * (fl1 - fl2) - a_p * (fx1 - fx2)
                     + a_c * Kd * (s1**2 - s2**2))
         assert np.allclose(w, [eq1, eq2, eq3, eq4, eq5, eq6_corr], atol=1e-12)
+
+
+def caudal_only(cfg, theta1, theta2, nu):
+    """Torseur FRD des seules gouvernes (ailes immobiles : ω = 0)."""
+    fs = FinState(A1=0.0, A2=0.0, alpha_u1=0.0, alpha_u2=0.0, theta1=theta1, theta2=theta2)
+    return hydro_wrench(fs, 0.0, np.asarray(nu, dtype=float), laws_from_config(cfg), cfg)
+
+
+def test_caudal_incidence_restores_pitch(cfg):
+    # Incidence corps α = atan2(w, u) en FRD (convention aéronautique). Nez haut au-dessus
+    # de la trajectoire : la vitesse, vue du corps, a une composante vers le bas-corps,
+    # donc w > 0 en FRD (z bas). [La note du plan « w < 0 » ne vaut que pour une vitesse
+    # écrite en FLU, où w_FLU = −w_FRD.] α = +5° ⇒ w = u·tan 5° > 0.
+    u = 0.3
+    w = u * math.tan(math.radians(5.0))
+    T_y = caudal_only(cfg, 0.0, 0.0, [u, 0.0, w, 0.0, 0.0, 0.0])[4]
+    assert abs(T_y) > 1e-6
+    assert T_y < 0  # rappel : piqué (M_y < 0) contre une incidence positive
+    T_y_neg = caudal_only(cfg, 0.0, 0.0, [u, 0.0, -w, 0.0, 0.0, 0.0])[4]
+    assert T_y_neg == pytest.approx(-T_y)
+
+
+def test_caudal_pitch_rate_damps(cfg):
+    q = 0.5  # FRD : q > 0 = cabrer (nez vers le haut)
+    T_y = caudal_only(cfg, 0.0, 0.0, [0.3, 0.0, 0.0, 0.0, q, 0.0])[4]
+    assert abs(T_y) > 1e-6
+    assert T_y * q < 0
+
+
+def test_caudal_zero_flow_no_nan(cfg):
+    w = caudal_only(cfg, 0.3, -0.2, np.zeros(6))
+    assert not np.any(np.isnan(w))
+    assert np.allclose(w, 0.0, atol=0.0)
+
+
+def test_caudal_force_is_newtonian_plate(cfg):
+    """N = c_d·V|V|·sin α_eff = c_d·|W|·(W·n̂), W = vitesse de l'eau / gouverne, tout signe de u."""
+    rng = np.random.default_rng(2)
+    a_c, b_c, l_c = cfg["geometry.a_c"], cfg["geometry.b_c"], cfg["geometry.l_c"]
+    for _ in range(200):
+        t1, t2 = rng.uniform(-0.7, 0.7, 2)
+        nu = rng.uniform(-0.5, 0.5, 6)
+        got = paper_wrench(FinState(0.0, 0.0, 0.0, 0.0, t1, t2), 0.0, nu,
+                           laws_from_config(cfg), cfg)
+        v_p = nu[0:3] * [1, -1, -1]
+        om_p = nu[3:6] * [1, -1, -1]
+        F = np.zeros(3)
+        T = np.zeros(3)
+        for side, th in ((1.0, t1), (-1.0, t2)):
+            s, c = math.sin(th), math.cos(th)
+            n = np.array([-s, 0.0, -side * c])
+            r = np.array([-b_c, side * a_c, 0.0]) + l_c * np.array([-c, 0.0, side * s])
+            vel = v_p + np.cross(om_p, r)
+            W = -np.array([vel[0], 0.0, vel[2]])
+            F_i = cfg["caudal.c_d"] * np.linalg.norm(W) * (W @ n) * n
+            F += F_i
+            T += np.cross(r, F_i)
+        assert np.allclose(got, np.concatenate([F, T]), atol=1e-12)
+
+
+def test_caudal_reverse_force_opposes_normal_flow(cfg):
+    # Marche arrière, θ1 > 0 (bord de fuite gauche vers le haut) : l'eau arrive par l'arrière.
+    for u in (0.3, -0.3):
+        w = caudal_only(cfg, 0.3, 0.0, [u, 0.0, 0.05, 0.0, 0.0, 0.0])
+        assert np.all(np.isfinite(w))
+    fwd = caudal_only(cfg, 0.3, 0.0, [0.3, 0.0, 0.0, 0.0, 0.0, 0.0])
+    bwd = caudal_only(cfg, 0.3, 0.0, [-0.3, 0.0, 0.0, 0.0, 0.0, 0.0])
+    assert np.allclose(bwd, -fwd)
 
 
 def test_power_law_rejects_negative_inputs():

@@ -43,8 +43,14 @@ def test_rk4_exponential():
     assert x[0] == pytest.approx(np.exp(-0.1), abs=1e-7)
 
 
+# Gouvernes à incidence effective (décision 10A) : même à θ = 0 elles amortissent w et q
+# (dissipation) et leur torseur est tenu constant sur le pas (couplage d'ordre 1). Les
+# tests d'énergie et d'ordre de RK4 portent sur le corps seul : gouvernes coupées.
+NO_FINS = {"caudal.c_d": 0.0}
+
+
 def test_energy_conserved_without_dissipation():
-    cfg = free_cfg(**{"sensors.imu_rate": 10, "sensors.baro_rate": 10})
+    cfg = free_cfg(**{"sensors.imu_rate": 10, "sensors.baro_rate": 10}, **NO_FINS)
     p = no_damping(cfg)
     x0 = random_state()
     log = simulate(cfg, idle(), 10.0, x0=x0, body_params=p)
@@ -57,7 +63,8 @@ def test_rk4_fourth_order():
     x0 = random_state()
 
     def final(dt):
-        cfg = free_cfg(**{"sim.dt": dt, "sensors.imu_rate": 5, "sensors.baro_rate": 5})
+        cfg = free_cfg(**{"sim.dt": dt, "sensors.imu_rate": 5, "sensors.baro_rate": 5},
+                       **NO_FINS)
         log = simulate(cfg, OpenLoop(lambda t: ZERO, rate_hz=10.0), 2.0, x0=x0,
                        body_params=no_damping(cfg))
         return np.concatenate([log.pos[-1], log.euler[-1], log.nu[-1]])

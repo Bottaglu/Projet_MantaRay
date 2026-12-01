@@ -3,7 +3,7 @@
 Ordre d'un pas (t = k·dt) :
  1. si t tombe sur une période du contrôleur : commandes = controller.update(t, dernières mesures) ;
  2. fin_setpoints + apply_servo_limits ; phase par Oscillator (f, ω = 2πf) ;
- 3. τ = hydro_wrench (tenu constant sur le pas, u = vitesse d'avance au début du pas)
+ 3. τ = hydro_wrench (tenu constant sur le pas, ν = vitesses du corps au début du pas)
     + moment de tangage parasite évalué à chaque sous-instant RK4 avec la phase correspondante ;
  4. rk4_step sur [pos_dot = R(q)·ν_lin, q_dot, ν_dot] ;
  5. renormalisation de q ;
@@ -159,7 +159,7 @@ def simulate(cfg: dict, controller: Controller, t_end: float, x0: State | None =
         a_eff = (abs(fs.A1) + abs(fs.A2)) / 2  # R4
         phase0 = osc.phase
         osc.step(cmd.f, dt)
-        tau_h = hydro_wrench(fs, omega, x[7], laws, cfg)
+        tau_h = hydro_wrench(fs, omega, x[7:13], laws, cfg)
         tau_at = tau_fun(tau_h, a_eff, omega, phase0, t)
         x = rk4_step(deriv_factory(tau_at), t, x, dt)
         x[3:7] = quat_normalize(x[3:7])
