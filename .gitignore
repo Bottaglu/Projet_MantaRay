@@ -1,1 +1,6 @@
 Code_Polimi/
+.venv/
+.superpowers/
+__pycache__/
+*.egg-info/
+.pytest_cache/
