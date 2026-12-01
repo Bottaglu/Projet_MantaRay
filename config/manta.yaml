@@ -95,7 +95,7 @@ body:
     # (envergure), b = 0.26/2 = 0.13 m (longueur), k = √(1 − b²/a²) = 0.908, E(k) = 1.162 (intégrale
     # elliptique complète de 2e espèce ; E = π/2 redonne le disque 8/3·ρ·r³)
     # → 4.189·1000·0.31·0.0169/1.162 = 18.9 kg. Borne haute surestimée : l'ellipse (0.127 m²) couvre
-    # plus que la surface en plan réelle (0.092 m², voir lift.S_ref) et les ailes sont souples.
+    # plus que la surface en plan réelle (0.092 m² avec les panneaux arrière, 0.0857 m² sans, voir lift.S_ref) et les ailes sont souples.
     w:
       valeur: 3.5
       unite: "kg"
@@ -150,13 +150,14 @@ body:
       unite: "N.m.s"
       incertitude: [0.0239769, 0.0959075]
       source: "ESTIMATION plage ×0.5…×2 : ordre de grandeur plaque/ellipsoïde"
-    # Estimation indépendante : ancienne dérivation 0,5·drag_quad.r (0.0338·0.5 = 0.0169 N.m.s) non mise
-    # à jour depuis le recalage de drag_quad.r ; décision propriétaire en attente. Valeur conservée.
+    # LIÉ à drag_quad.r : drag_lin.r = drag_quad.r·ω_ref, ω_ref = 0.5 rad/s (même convention que p et q
+    # ci-dessus) → 0.169373·0.5 = 0.0847 N.m.s ; plage = 0.5·[0.10, 0.30] = [0.05, 0.15] (précisions 2
+    # de la décision 10). Le linéaire suit le quadratique dans le calage (scripts/calibrate.py).
     r:
-      valeur: 0.0169
+      valeur: 0.0846865
       unite: "N.m.s"
-      incertitude: [0.00845, 0.0338]
-      source: "ESTIMATION indépendante : ancienne dérivation 0,5·drag_quad.r (0.0338, avant recalage) non mise à jour ; décision propriétaire en attente"
+      incertitude: [0.05, 0.15]
+      source: "ESTIMATION liée : drag_quad.r·ω_ref (ω_ref = 0,5 rad/s), calage Bianchi 2023 §3.2 via drag_quad.r"
   drag_quad:
     # ½·ρ·S·C_D, S=π/4·l·e≈0.0113 m², C_D≈0.3 → 1.7
     u:
@@ -188,19 +189,34 @@ body:
       unite: "kg.m2"
       incertitude: [0.0479538, 0.191815]
       source: "ESTIMATION plage ×0.5…×2 : ordre de grandeur plaque/ellipsoïde"
-    # CALÉ (scripts/calibrate.py, après c_pitch) : dichotomie pour que le cas Bianchi « still »
-    # (aile gauche 20°, droite immobile, 1 Hz ; A_m = 10°, A_d = −20°) donne r = 0,36 rad/s en moyenne
-    # sur 4 s après 10 s. Valeur heuristique d'origine : k_v·a²/4 = 8,0·0,13²/4 = 0,034 ; le calage
-    # donne ×10,6. Mécanisme probable (non démontré) : amortissement de lacet bien supérieur à celui
-    # d'une plaque, la dissipation compensant les coefficients propulsifs k_yz = 0,3·k_x (sans donnée)
-    # et le lacet quasi stationnaire.
+    # Amortissement en lacet PHYSIQUEMENT BORNÉ (précisions 2 de la décision 10, 2026-12-01).
+    # Estimation par théorie des tranches (le moment de traînée de rotation en lacet, calculé par le
+    # contrôleur de la fabrication, vaut N_rr = 2·½·ρ·C_D·∫ h(r)·r³ dr, les 2 = deux côtés) :
+    #  - corps : hauteur projetée h = 0.078 m (épaisseur) sur r ∈ [0 ; 0.13] (demi-longueur) ;
+    #    ∫ = 0.078·0.13⁴/4 = 5.57e-6 m⁵ ;
+    #  - ailes : r ∈ [0.0925 ; 0.31] (de la demi-largeur du corps à la demi-envergure), les ailes
+    #    battant avec A = 20° balayent leur plan et présentent à l'écoulement de lacet une hauteur
+    #    projetée h(r) = (r − 0.0925)·k, k = (2/π)·A = 0.222 (|sin| moyen) … 2·sin A = 0.684 (bande
+    #    balayée) ; ∫ = k·[(0.31⁵ − 0.0925⁵)/5 − 0.0925·(0.31⁴ − 0.0925⁴)/4] = k·2.04e-4 m⁵ (calculé :
+    #    k = 0.222 → 4.54e-5 ; k = 0.684 → 1.40e-4) ;
+    #  - C_D = 1.2 … 2.0 (plaque plane, d'un bord à l'autre de la littérature).
+    # Résultats (kg.m2) : 0.103 (C_D 1.2, |sin| moyen) ; 0.171 (C_D 2, |sin| moyen) ; 0.30 (C_D 1.2,
+    # bande balayée) ; 0.50 (C_D 2, bande balayée, borne pessimiste exclue).
+    # → plage physique retenue : [0.10, 0.30] kg.m2 (des hypothèses centrales jusqu'à la bande balayée
+    # avec C_D 1.2) ; le calage doit y tomber, sinon il est borné à la limite la plus proche et le
+    # test « still » devient un xfail chiffré (tests/test_validation.py).
+    # CALÉ (scripts/calibrate.py, après c_pitch, drag_lin.r lié = 0.5·drag_quad.r) : dichotomie pour que
+    # le cas Bianchi « still » (aile gauche 20°, droite immobile, 1 Hz ; A_m = 10°, A_d = −20°) donne
+    # r = 0,36 rad/s en moyenne sur 4 s après 10 s (obtenu : 0.3599). Valeur calée 0.16937 : DANS la plage
+    # physique, conservée. Elle vaut ≈ 0.5 fois l'ancien calage libre (0.3578, hors plage physique,
+    # il compensait sans doute une portance plus forte avec les panneaux arrière) ; l'ancienne heuristique
+    # k_v·a²/4 = 0.034 (plaque) est 5 fois trop faible.
     # Calé au nominal seulement : aux coins de validation, drag_quad.r est lui-même mis à sa borne.
-    # drag_lin.r (0,0169) n'est PAS recalé (hors périmètre) : il ne vaut plus 0,5·drag_quad.r.
     r:
-      valeur: 0.357849
+      valeur: 0.169373
       unite: "kg.m2"
-      incertitude: [0.178925, 0.715698]
-      source: "ESTIMATION / calage Bianchi 2023 §3.2 (r = 0,36 rad/s)"
+      incertitude: [0.10, 0.30]
+      source: "ESTIMATION / calage Bianchi 2023 §3.2 (r = 0,36 rad/s), plage physique par théorie des tranches"
 
 propulsion:
   # CALAGE PROVISOIRE (scripts/calibrate.py), à remplacer par les mesures au banc.
@@ -240,18 +256,20 @@ propulsion:
   # Moment parasite c_pitch·|A_m_eff|·ω²·sin(phase). Dichotomie sur simulate (scripts/calibrate.py) :
   # demi-amplitude crête-à-crête du tangage = 8° à A = 20°, f = 1 Hz (12 s simulées, 4 dernières s).
   # RECALÉ avec la portance et l'incidence caudale (Tasks 9-10) : 0,00802 (calage sans portance
-  # ni incidence caudale, Task 1) → 0,01117.
+  # ni incidence caudale, Task 1) → 0,01117 ; recalé avec S_ref sans panneaux arrière (Task 12) :
+  # 0,0111218 (1re itération, drag_quad.r = 0,358 ancien), puis 0,0111218 de nouveau avec drag_quad.r = 0,1694
+  # (point fixe : l'amortissement en lacet n'agit pas sur le tangage).
   # Bianchi 2023 fig. 11 (PDF p. 13, relevé sur la figure) : à 0,5 Hz le tangage va d'env. −0,22 à
   # +0,15 rad (≈ 21–25° crête-à-crête), à 1 Hz d’env. −0,1 à +0,2 rad (≈ 14–18° crête-à-crête) ; une amplitude de 16° (32° crête-à-crête) est exclue par la figure :
   # les « 24° / 16° » du texte sont des CRÊTE-À-CRÊTE, soit des amplitudes ≈ 12° / 8°.
   # Incertitude : borne haute = 2× la valeur calée (0.02234), pour couvrir la lecture alternative
   # « 16° = amplitude » (réponse ≈ linéaire en c_pitch) ; elle couvre aussi le recalage au coin
-  # traînée max (0.01754). Au coin traînée min le tangage est instable à 1 Hz (oscillation lente
+  # traînée max (≈ 0,0175 au calage précédent). Au coin traînée min le tangage est instable à 1 Hz (oscillation lente
   # ≈ 0,125 Hz qui croît), calage impossible.
   c_pitch:
-    valeur: 0.0111707
+    valeur: 0.0111218
     unite: "N.m.s2"
-    incertitude: [0.0111707, 0.0223413]
+    incertitude: [0.0111218, 0.0222436]
     source: "ESTIMATION provisoire : dichotomie sur Bianchi 2023 §3.2 fig. 11 (16° crête-à-crête à 1 Hz, A = 20°), scripts/calibrate.py"
   pitch_disturbance_on:
     valeur: 1
@@ -263,51 +281,53 @@ lift:
   # Portance corps + ailes dans le plan x-z (spec décision 10B), src/manta_sim/lift.py :
   # L = ½·ρ·S_ref·C_Lα·V²·sin α·cos α (plaque plane, α = atan(w_ac/u_ac)), normale à la vitesse
   # locale au point x_ac = centre de surface (précisions de la décision 10, 2026-12-01).
-  # Surface en plan : silhouette (canal alpha) de la photo Bianchi 2023 §2.5 fig. 7 (PDF p. 10,
-  # image 604×258 px), échelle 0.62 m / 586 px = 1.058 mm/px en envergure et 0.26 m / 242 px =
-  # 1.074 mm/px en longueur → 80 954 px × 1.058e-3 × 1.074e-3 = 0.0920 m² (corps 0.0428 m² + ailes
-  # 0.0492 m²). Contrôle à la main : corps ≈ 0.185·0.26 = 0.048 m², ailes ≈ 2·½·0.2175·0.21 = 0.046 m².
-  # NB : « sans panneaux arrière » apparaît sous deux valeurs, 0.0846 m² (ici et pour C_Lα ; sa dérivation
-  # n'est pas détaillée dans ce fichier) et 0.0857 m² (valeur citée pour la mesure de x_ac, plus bas) ; écart ≈ 1 %, dans l'incertitude, non harmonisé (aucune valeur changée).
-  # Plage : 0.0846 m² si les deux panneaux arrière (probablement les gouvernes caudales, déjà
-  # modélisées par caudal.c_d) sont retirés ; 0.10 m² pour l'ombre et la perspective de la photo.
+  # Surface en plan SANS les deux panneaux arrière (précisions 2 de la décision 10, 2026-12-01) :
+  # les panneaux arrière sont les gouvernes caudales, déjà modélisées par caudal.c_d ; les compter
+  # aussi ici les ferait agir deux fois. Silhouette (canal alpha) de la photo Bianchi 2023 §2.5 fig. 7
+  # (PDF p. 10, image 604×258 px), échelle 0.62 m / 586 px = 1.058 mm/px en envergure et
+  # 0.26 m / 242 px = 1.074 mm/px en longueur : toute la silhouette = 80 954 px × 1.058e-3 × 1.074e-3
+  # = 0.0920 m² (corps 0.0428 + ailes 0.0492) ; sans les deux panneaux arrière = 0.0857 m²
+  # (même comptage de pixels, Task 10).
+  # Deux chiffres existaient pour « sans panneaux arrière » : 0.0846 m² (estimation à la main, dérivation
+  # non conservée) et 0.0857 m² (comptage de pixels). On retient 0.0857 : seule valeur mesurée sur la
+  # silhouette, avec le même comptage que x_ac (cohérence S_ref / x_ac / C_Lα) ; 0.0846 est à 1.3 %, dans
+  # l'incertitude.
+  # Plage ±10 % (ombre et perspective de la photo, échelle, contour des panneaux) : [0.0771, 0.0943] m².
   S_ref:
-    valeur: 0.092
+    valeur: 0.0857
     unite: "m2"
-    incertitude: [0.084, 0.10]
-    source: "ESTIMATION : surface en plan mesurée sur la photo Bianchi 2023 §2.5 fig. 7"
+    incertitude: [0.0771, 0.0943]
+    source: "ESTIMATION : surface en plan sans panneaux arrière, comptage de pixels sur la photo Bianchi 2023 §2.5 fig. 7"
   # Helmbold (aile à faible allongement) : C_Lα = π·AR/(1 + √(1 + (AR/2)²)), AR = b²/S
-  # = 0.62²/0.092 = 4.18 → π·4.18/(1 + √(1 + 2.089²)) = 13.13/3.316 = 3.96 /rad.
+  # = 0.62²/0.0857 = 4.485 → π·4.485/(1 + √(1 + 2.243²)) = 14.09/(1 + 2.456) = 4.08 /rad.
   # Plage : borne basse = C_Lα de Helmbold du corps seul (AR = 0.185²/0.0428 = 0.80 → 1.21 /rad),
-  # mais appliqué à S_ref ENTIÈRE (le code n'a qu'une surface) : C_Lα·S_ref = 1.21·0.092 = 0.111 m²,
-  # soit ≈ 2.2 fois la portance du corps seul (1.21·0.0428 = 0.052 m²). Ce n'est donc PAS le
-  # scénario « ailes souples sans portance » (qui demanderait C_Lα ≈ 0.56 /rad sur S_ref), seulement
-  # un minorant prudent de C_Lα ; borne haute = S sans les panneaux arrière (AR = 0.62²/0.0846 = 4.54
-  # → 4.10 /rad).
+  # mais appliqué à S_ref ENTIÈRE (le code n'a qu'une surface) : C_Lα·S_ref = 1.21·0.0857 = 0.104 m²,
+  # soit ≈ 2.0 fois la portance du corps seul (1.21·0.0428 = 0.052 m²). Ce n'est donc PAS le
+  # scénario « ailes souples sans portance » (qui demanderait C_Lα ≈ 0.6 /rad sur S_ref), seulement
+  # un minorant prudent de C_Lα ; borne haute = Helmbold à S_ref − 10 % (0.0771 m², AR = 4.986) = 4.25 /rad.
   C_La:
-    valeur: 3.96
+    valeur: 4.08
     unite: "1/rad"
-    incertitude: [1.2, 4.1]
+    incertitude: [1.2, 4.25]
     source: "ESTIMATION : formule de Helmbold, AR = b²/S_ref (Bianchi 2023 §2.5 fig. 7)"
   # x_ac = position du CENTRE DE SURFACE de la forme en plan DERRIÈRE le CdM (x_ac > 0 : derrière).
   # Centre de surface et non quart de corde (précision 1a de la décision 10) : en théorie de la plaque
   # mince, la portance placée au quart de corde contient déjà le moment potentiel (de Munk) ; ici ce
   # moment est porté par la masse ajoutée (body.added_mass), on ne le compte pas deux fois.
-  # Mesure sur la silhouette de la fig. 7 (80 954 px, avant = bas de la photo, X compté vers l'avant
-  # depuis la mi-longueur) : X_c = moyenne des X des pixels = +0.009 m (ailes seules +0.017, corps
-  # seul +0.001) ; sans les deux panneaux arrière (gouvernes probables, 0.0857 m²) : +0.018 m ;
-  # avec l'orientation inverse de la photo : −0.009 m.
+  # Mesure sur la silhouette de la fig. 7 (avant = bas de la photo, X compté vers l'avant depuis la
+  # mi-longueur), SANS les deux panneaux arrière (0.0857 m²) : X_c = moyenne des X des pixels
+  # = +0.018 m (Task 10 : avec les panneaux, 80 954 px, +0.009 m ; ailes seules +0.017 m).
   # Position longitudinale du CdM INCONNUE (Bianchi : seulement aligné verticalement avec le CdC),
   # supposée à mi-longueur comme pour geometry.b_c, ±0.03 m (≈ ±L/9).
-  # → nominal x_ac = X_CdM − X_c = 0 − 0.009 = −0.009 m (légèrement devant le CdM).
-  # Plage : X_CdM ∈ [−0.03, +0.03], X_c ∈ [−0.009, +0.018] → x_ac ∈ [−0.03 − 0.018, 0.03 + 0.009]
-  # = [−0.048, +0.039], arrondie à [−0.05, 0.04]. À caler en bassin (oscillation lente de tangage,
-  # glissade). Valeur NON choisie pour passer les tests.
+  # → nominal x_ac = X_CdM − X_c = 0 − 0.018 = −0.018 m (centre de surface devant le CdM).
+  # Plage : X_CdM ∈ [−0.03, +0.03] ; X_c = +0.018 m, ou −0.018 m si la photo est dans l'orientation
+  # inverse → x_ac ∈ [−0.03 − 0.018, 0.03 + 0.018] = [−0.048, +0.048], arrondie à [−0.05, 0.05].
+  # À caler en bassin (oscillation lente de tangage, glissade). Valeur NON choisie pour passer les tests.
   x_ac:
-    valeur: -0.009
+    valeur: -0.018
     unite: "m"
-    incertitude: [-0.05, 0.04]
-    source: "ESTIMATION : centre de surface de la forme en plan, photo Bianchi 2023 §2.5 fig. 7, CdM supposé à mi-longueur ±0.03 m"
+    incertitude: [-0.05, 0.05]
+    source: "ESTIMATION : centre de surface de la forme en plan sans panneaux arrière, photo Bianchi 2023 §2.5 fig. 7, CdM supposé à mi-longueur ±0.03 m"
 
 servo:
   max_angle:

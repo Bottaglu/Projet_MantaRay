@@ -74,3 +74,23 @@ def test_inverted_incertitude_rejected_with_key_name(tmp_path):
                  encoding="utf-8")
     with pytest.raises(ValueError, match="yy"):
         load_config(p)
+
+
+def test_lift_planform_without_caudal_panels():
+    """Task 12 : S_ref sans les panneaux arrière (0,0857 m², pixels fig. 7), x_ac = −0,018 m,
+    C_Lα de Helmbold recalculé (AR = b²/S_ref)."""
+    cfg = load_config()
+    assert cfg["lift.S_ref"] == pytest.approx(0.0857)
+    assert cfg["lift.x_ac"] == pytest.approx(-0.018)
+    AR = 0.62 ** 2 / cfg["lift.S_ref"]
+    assert cfg["lift.C_La"] == pytest.approx(np.pi * AR / (1 + np.sqrt(1 + (AR / 2) ** 2)), abs=0.01)
+
+
+def test_yaw_damping_linear_tied_to_quadratic_and_physical_range():
+    """Task 12 : drag_lin.r = drag_quad.r·ω_ref (0,5 rad/s) au nominal et aux bornes ; la plage de
+    drag_quad.r est la plage physique [0,10 ; 0,30] kg.m2 (théorie des tranches)."""
+    cfg, bnd = load_config(), bounds()
+    assert bnd["body.drag_quad.r"] == pytest.approx((0.10, 0.30))
+    assert 0.10 <= cfg["body.drag_quad.r"] <= 0.30
+    assert cfg["body.drag_lin.r"] == pytest.approx(0.5 * cfg["body.drag_quad.r"])
+    assert bnd["body.drag_lin.r"] == pytest.approx(tuple(0.5 * x for x in bnd["body.drag_quad.r"]))

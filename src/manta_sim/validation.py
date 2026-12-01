@@ -7,7 +7,7 @@ Calage (PROVISOIRE, à remplacer par les mesures au banc) :
    2·k_x·A^a·ω^b = d_lin·u + d_quad·u², avec A = 20°, f = 1 Hz, u = 0,4 m/s.
 2. c_pitch par dichotomie sur `simulate` : demi-amplitude crête-à-crête du tangage à
    A = 20°, f = 1 Hz égale à 8° (Bianchi : « 16° » lu crête-à-crête sur la fig. 11).
-3. drag_quad.r par dichotomie (après c_pitch, qui l'influence à peine) : vitesse de lacet moyenne
+3. drag_quad.r par dichotomie, drag_lin.r = 0,5·drag_quad.r lié (après c_pitch, qui l'influence à peine) : vitesse de lacet moyenne
    du cas Bianchi « still » (aile gauche 20°, droite immobile, 1 Hz) égale à 0,36 rad/s.
    Recalé au nominal seulement : aux coins, drag_quad.r est lui-même un paramètre à sa borne.
 4. k_yz = 0,3·k_x et k_le = 0 : aucune donnée (spec §5.7), choix par défaut du propriétaire.
@@ -43,6 +43,8 @@ U_REF = 0.4
 PITCH_AMP_REF = 8 * DEG  # demi-crête-à-crête ; « 16° » de Bianchi = crête-à-crête (fig. 11)
 YAW_REF = 0.36           # rad/s, Bianchi 2023 §3.2 : aile gauche 20°, droite immobile, 1 Hz
 K_YZ_RATIO = 0.3         # ESTIMATION sans donnée (spec §5.7)
+R_REF = 0.5              # rad/s : drag_lin.r = drag_quad.r·R_REF (même convention que p et q, YAML)
+YAW_R_PHYS = (0.10, 0.30)  # kg.m2, plage physique de drag_quad.r (théorie des tranches, YAML)
 
 _AXES = ("u", "v", "w", "p", "q", "r")
 DRAG_KEYS = tuple(f"body.drag_{kind}.{a}" for kind in ("lin", "quad") for a in _AXES)
@@ -165,10 +167,10 @@ def yaw_rate(cfg: dict, key: str = "still", t_end: float = 10.0, window_s: float
 
 def calibrate_yaw_damping(cfg: dict, target: float = YAW_REF, lo: float = 0.0, hi: float = 2.0,
                           iters: int = 14) -> float:
-    """Dichotomie sur body.drag_quad.r : lacet moyen du cas « still » = target (0,36 rad/s).
-    |r| supposé décroissant avec l'amortissement. `cfg` = configuration de base (non modifiée)."""
-    def rate(k):
-        return abs(yaw_rate({**cfg, "body.drag_quad.r": k}))
+    """Dichotomie sur body.drag_quad.r (body.drag_lin.r = R_REF·drag_quad.r lié) : lacet moyen du
+    cas « still » = target (0,36 rad/s). |r| supposé décroissant avec l'amortissement. `cfg` = configuration de base (non modifiée)."""
+    def rate(k):  # drag_lin.r suit drag_quad.r (précisions 2 de la décision 10)
+        return abs(yaw_rate({**cfg, "body.drag_quad.r": k, "body.drag_lin.r": R_REF * k}))
 
     if rate(lo) < target or rate(hi) > target:
         raise ValueError(f"drag_quad.r hors de [{lo}, {hi}] : élargir les bornes")

@@ -33,7 +33,7 @@ import pytest
 from manta_sim.actuation import Commands
 from manta_sim.config import bounds, load_config
 from manta_sim.validation import (
-    CASES, DEG, K_YZ_RATIO, SINGLE_CORNERS, YAW_BIANCHI, YAW_REF, case_config, case_overrides,
+    CASES, DEG, K_YZ_RATIO, SINGLE_CORNERS, YAW_BIANCHI, YAW_R_PHYS, YAW_REF, case_config, case_overrides,
     k_x_analytic, mean_last, pitch_amplitude, pitch_peak_frequency, run, window, yaw_rate,
 )
 
@@ -317,6 +317,13 @@ def test_yaw_rate_magnitude_within_factor_2_of_bianchi(key):
 
 @pytest.mark.slow
 def test_yaw_damping_calibrated_on_bianchi_still():
-    """Calage de drag_quad.r (YAML) : cas « still », r simulé à ±10 % de 0,36 rad/s."""
-    r = yaw_rate(load_config(), "still")
+    """Calage de drag_quad.r (YAML, drag_lin.r = 0,5·drag_quad.r lié) : cas « still », r simulé à
+    ±10 % de 0,36 rad/s, avec drag_quad.r DANS la plage physique [0,10 ; 0,30] kg.m2 (théorie des
+    tranches, YAML). Règle (précisions 2 de la décision 10) : si le calage sortait de la plage, la
+    valeur serait bornée et ce test deviendrait un xfail strict (CriterionFailure) chiffré."""
+    cfg = load_config()
+    lo, hi = YAW_R_PHYS
+    check(lo <= cfg["body.drag_quad.r"] <= hi,
+          f"drag_quad.r = {cfg['body.drag_quad.r']:.4f} hors de la plage physique [{lo}, {hi}]")
+    r = yaw_rate(cfg, "still")
     assert r == pytest.approx(YAW_REF, rel=0.10)
