@@ -15,9 +15,9 @@ sur les 24 s de croisière du nominal : 7,93°). Vitesse de
 lacet en virage (§7.3) : Bianchi 2023 §3.2 donne des vitesses de lacet moyennes (0,36 rad/s une
 aile immobile, 0,12 rad/s demi-amplitude, 0,32 rad/s ailes en opposition, f = 1 Hz, A_l = 20°) ;
 les trois tests `test_yaw_rate_magnitude_*` (nominal) les comparent à un facteur ×0,5…×2.
-« still » est calé (drag_quad.r, Task 11) et passe. « half » et « opposed » restent des contrôles
-indépendants du calage et échouent (xfail strict) : le modèle donne ≈ 0,33 rad/s pour « half »
-(×2,7) et 0 rad/s pour « opposed » (k_le = 0, aucune donnée : spec §5.7).
+« still » est calé (drag_quad.r, Tasks 11–12) et passe. « half » et « opposed » restent des contrôles
+indépendants du calage et échouent (xfail strict) : le modèle donne ≈ 0,32 rad/s pour « half »
+(×2,65) et 0 rad/s pour « opposed » (k_le = 0, aucune donnée : spec §5.7).
 
 Échecs attendus : chaque test xfail porte `raises=` la classe d'échec attendue
 (TumbleFailure ou CriterionFailure) ; la garde anti-culbute est évaluée avant les critères, donc
@@ -72,11 +72,11 @@ MANEUVERS = {
 # et amortit w, donc la source du moment de Munk (m_a,w − m_a,u)·u·w.
 # Depuis le recalage de c_pitch et du lacet (Task 11) la culbute du coin Z_ẇ max (manœuvre A_d depuis
 # A_m = 45°, 0,75 Hz, 33,3° auparavant) a disparu : plus aucune culbute sur les 9 cas.
-WHY_PITCH_AMP = ("amplitude à 1 Hz ≥ amplitude à 0,5 Hz (nominal 7,93° vs 7,01° ; b2 traînée min 10,53° vs "
-                 "10,18° ; b2 traînée max 5,64° vs 4,51° ; b3 traînée max 5,64° vs 4,70° ; x_ac min "
-                 "6,87° vs 6,23° ; x_ac max 5,81° vs 5,51° ; Z_ẇ min 7,75° vs 6,90° ; Z_ẇ max 7,79° vs "
-                 "7,09°) ; c_pitch recalé avec portance et incidence caudale (Task 11) : le verdict est "
-                 "inchangé, les amplitudes croissent avec c_pitch (nominal ×1,28–1,29 ; c_pitch ×1,39) ; mécanisme "
+WHY_PITCH_AMP = ("amplitude à 1 Hz ≥ amplitude à 0,5 Hz (Task 12 : nominal 7,94° vs 6,99° ; b2 traînée min "
+                 "10,50° vs 10,15° ; b2 traînée max 5,64° vs 4,48° ; b3 traînée max 5,64° vs 4,65° ; x_ac min "
+                 "6,84° vs 6,21° ; x_ac max 5,24° vs 5,05° ; Z_ẇ min 7,72° vs 6,84° ; Z_ẇ max 7,27° vs "
+                 "6,89°) ; c_pitch recalé avec portance et incidence caudale (Tasks 11–12) : le verdict est "
+                 "inchangé ; mécanisme "
                  "probable (analyse antérieure à la portance, non refaite) : moment parasite c_pitch·A·ω² "
                  "au-dessus de la fréquence propre de tangage, réponse ≈ c·A/(I_yy+M_q) indépendante de f")
 WHY_ALPHA_D = ("sur 4 s, r domine p ; sur la 1re seconde p domine (test fenêtre 1 s) : l'effet α_d → "
@@ -279,7 +279,7 @@ T4_WINDOWS = (1.0, T_MAN)  # 1re seconde après l'échelon (effet direct) et man
 @pytest.mark.parametrize("case, name, axis, win", _params(
     [(c, n, a, w) for c in CASES for n, a in T4 for w in T4_WINDOWS],
     {f"{c}-t4_alpha_d-3-{T_MAN}": _C(WHY_ALPHA_D) for c in CASES
-     if c not in ("b2_drag_max", "b3_drag_max")}))
+     if c not in ("b2_drag_max", "b3_drag_max", "zw_max")}))
 def test_dominant_effects_table4(results, case, name, axis, win):
     """Parmi les vitesses angulaires (p, q, r), seules comparables entre elles (rad/s), RMS de
     ν − ν_base sur [0, win]. Les deux fenêtres sont rapportées ; aucune ne suffit seule."""
@@ -295,7 +295,7 @@ def test_dominant_effects_table4(results, case, name, axis, win):
 # --- Ordre de grandeur du lacet en virage (spec §7.3), Bianchi 2023 §3.2, f = 1 Hz, nominal ----
 # Mapping Bianchi (A_l, A_r) -> (A_m, A_d) : voir manta_sim.validation.YAW_BIANCHI.
 YAW_XFAIL = {
-    "half": "modèle ≈ 0,33 rad/s contre 0,12 (×2,7) : Bianchi note un lacet non constant avec avance ; "
+    "half": "modèle ≈ 0,32 rad/s contre 0,12 (×2,65) : Bianchi note un lacet non constant avec avance ; "
             "le modèle quasi stationnaire n'en rend pas compte (non utilisé pour le calage)",
     "opposed": "modèle 0 rad/s contre 0,32 : k_le = 0 (aucune donnée, spec §5.7), donc aucun couple "
                "de lacet pour deux ailes en opposition",
