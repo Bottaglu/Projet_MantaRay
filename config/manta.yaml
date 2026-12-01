@@ -150,12 +150,13 @@ body:
       unite: "N.m.s"
       incertitude: [0.0239769, 0.0959075]
       source: "ESTIMATION plage ×0.5…×2 : ordre de grandeur plaque/ellipsoïde"
-    # Linéarisation : drag_lin = drag_quad·ω_ref, ω_ref=0.5 rad/s (vitesse angulaire typique) → 0.0338·0.5 = 0.0169 N.m.s
+    # Estimation indépendante : ancienne dérivation 0,5·drag_quad.r (0.0338·0.5 = 0.0169 N.m.s) non mise
+    # à jour depuis le recalage de drag_quad.r ; décision propriétaire en attente. Valeur conservée.
     r:
       valeur: 0.0169
       unite: "N.m.s"
       incertitude: [0.00845, 0.0338]
-      source: "ESTIMATION plage ×0.5…×2 : ordre de grandeur plaque/ellipsoïde"
+      source: "ESTIMATION indépendante : ancienne dérivation 0,5·drag_quad.r (0.0338, avant recalage) non mise à jour ; décision propriétaire en attente"
   drag_quad:
     # ½·ρ·S·C_D, S=π/4·l·e≈0.0113 m², C_D≈0.3 → 1.7
     u:
@@ -190,8 +191,9 @@ body:
     # CALÉ (scripts/calibrate.py, après c_pitch) : dichotomie pour que le cas Bianchi « still »
     # (aile gauche 20°, droite immobile, 1 Hz ; A_m = 10°, A_d = −20°) donne r = 0,36 rad/s en moyenne
     # sur 4 s après 10 s. Valeur heuristique d'origine : k_v·a²/4 = 8,0·0,13²/4 = 0,034 ; le calage
-    # donne ×10,6 (amortissement de lacet bien supérieur à celui d'une plaque : la dissipation
-    # compense les coefficients propulsifs k_yz = 0,3·k_x, sans donnée, et le lacet quasi stationnaire).
+    # donne ×10,6. Mécanisme probable (non démontré) : amortissement de lacet bien supérieur à celui
+    # d'une plaque, la dissipation compensant les coefficients propulsifs k_yz = 0,3·k_x (sans donnée)
+    # et le lacet quasi stationnaire.
     # Calé au nominal seulement : aux coins de validation, drag_quad.r est lui-même mis à sa borne.
     # drag_lin.r (0,0169) n'est PAS recalé (hors périmètre) : il ne vaut plus 0,5·drag_quad.r.
     r:
@@ -233,6 +235,8 @@ propulsion:
     unite: "-"
     incertitude: [2, 3]
     source: "Spec §5.4"
+  # Ordre de calage : c_pitch avant drag_quad.r, ce n'est pas un point fixe (nominal 7,93° vs cible 8°
+  # après les recalages suivants) ; pas de nouveau réglage.
   # Moment parasite c_pitch·|A_m_eff|·ω²·sin(phase). Dichotomie sur simulate (scripts/calibrate.py) :
   # demi-amplitude crête-à-crête du tangage = 8° à A = 20°, f = 1 Hz (12 s simulées, 4 dernières s).
   # RECALÉ avec la portance et l'incidence caudale (Tasks 9-10) : 0,00802 (calage sans portance
@@ -263,6 +267,8 @@ lift:
   # image 604×258 px), échelle 0.62 m / 586 px = 1.058 mm/px en envergure et 0.26 m / 242 px =
   # 1.074 mm/px en longueur → 80 954 px × 1.058e-3 × 1.074e-3 = 0.0920 m² (corps 0.0428 m² + ailes
   # 0.0492 m²). Contrôle à la main : corps ≈ 0.185·0.26 = 0.048 m², ailes ≈ 2·½·0.2175·0.21 = 0.046 m².
+  # NB : « sans panneaux arrière » apparaît sous deux valeurs, 0.0846 m² (ici et pour C_Lα ; sa dérivation
+  # n'est pas détaillée dans ce fichier) et 0.0857 m² (valeur citée pour la mesure de x_ac, plus bas) ; écart ≈ 1 %, dans l'incertitude, non harmonisé (aucune valeur changée).
   # Plage : 0.0846 m² si les deux panneaux arrière (probablement les gouvernes caudales, déjà
   # modélisées par caudal.c_d) sont retirés ; 0.10 m² pour l'ombre et la perspective de la photo.
   S_ref:

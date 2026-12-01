@@ -76,7 +76,7 @@ WHY_PITCH_AMP = ("amplitude à 1 Hz ≥ amplitude à 0,5 Hz (nominal 7,93° vs 7
                  "10,18° ; b2 traînée max 5,64° vs 4,51° ; b3 traînée max 5,64° vs 4,70° ; x_ac min "
                  "6,87° vs 6,23° ; x_ac max 5,81° vs 5,51° ; Z_ẇ min 7,75° vs 6,90° ; Z_ẇ max 7,79° vs "
                  "7,09°) ; c_pitch recalé avec portance et incidence caudale (Task 11) : le verdict est "
-                 "inchangé, les deux amplitudes sont proportionnelles à c_pitch (×1,39) ; mécanisme "
+                 "inchangé, les amplitudes croissent avec c_pitch (nominal ×1,28–1,29 ; c_pitch ×1,39) ; mécanisme "
                  "probable (analyse antérieure à la portance, non refaite) : moment parasite c_pitch·A·ω² "
                  "au-dessus de la fréquence propre de tangage, réponse ≈ c·A/(I_yy+M_q) indépendante de f")
 WHY_ALPHA_D = ("sur 4 s, r domine p ; sur la 1re seconde p domine (test fenêtre 1 s) : l'effet α_d → "
