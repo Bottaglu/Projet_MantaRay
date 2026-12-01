@@ -197,11 +197,12 @@ body:
     #  - ailes : r ∈ [0.0925 ; 0.31] (de la demi-largeur du corps à la demi-envergure), les ailes
     #    battant avec A = 20° balayent leur plan et présentent à l'écoulement de lacet une hauteur
     #    projetée h(r) = (r − 0.0925)·k, k = (2/π)·A = 0.222 (|sin| moyen) … 2·sin A = 0.684 (bande
-    #    balayée) ; ∫ = k·[(0.31⁵ − 0.0925⁵)/5 − 0.0925·(0.31⁴ − 0.0925⁴)/4] = k·2.04e-4 m⁵ (calculé :
-    #    k = 0.222 → 4.54e-5 ; k = 0.684 → 1.40e-4) ;
+    #    balayée) ; ∫ = k·[(0.31⁵ − 0.0925⁵)/5 − 0.0925·(0.31⁴ − 0.0925⁴)/4] = k·3.59e-4 m⁵ (calculé :
+    #    k = 0.222 → 7.98e-5 ; k = 0.684 → 2.46e-4) ;
     #  - C_D = 1.2 … 2.0 (plaque plane, d'un bord à l'autre de la littérature).
     # Résultats (kg.m2) : 0.103 (C_D 1.2, |sin| moyen) ; 0.171 (C_D 2, |sin| moyen) ; 0.30 (C_D 1.2,
     # bande balayée) ; 0.50 (C_D 2, bande balayée, borne pessimiste exclue).
+    # Vérification : ρ·C_D·(5.57e-6 + k·3.59e-4) ; ex. 1000·1.2·(5.57e-6 + 7.98e-5) = 0.1025.
     # → plage physique retenue : [0.10, 0.30] kg.m2 (des hypothèses centrales jusqu'à la bande balayée
     # avec C_D 1.2) ; le calage doit y tomber, sinon il est borné à la limite la plus proche et le
     # test « still » devient un xfail chiffré (tests/test_validation.py).
@@ -258,7 +259,7 @@ propulsion:
   # RECALÉ avec la portance et l'incidence caudale (Tasks 9-10) : 0,00802 (calage sans portance
   # ni incidence caudale, Task 1) → 0,01117 ; recalé avec S_ref sans panneaux arrière (Task 12) :
   # 0,0111218 (1re itération, drag_quad.r = 0,358 ancien), puis 0,0111218 de nouveau avec drag_quad.r = 0,1694
-  # (point fixe : l'amortissement en lacet n'agit pas sur le tangage).
+  # (identiques aux 6 chiffres de la dichotomie ; point fixe : l'amortissement en lacet n'agit pas sur le tangage).
   # Bianchi 2023 fig. 11 (PDF p. 13, relevé sur la figure) : à 0,5 Hz le tangage va d'env. −0,22 à
   # +0,15 rad (≈ 21–25° crête-à-crête), à 1 Hz d’env. −0,1 à +0,2 rad (≈ 14–18° crête-à-crête) ; une amplitude de 16° (32° crête-à-crête) est exclue par la figure :
   # les « 24° / 16° » du texte sont des CRÊTE-À-CRÊTE, soit des amplitudes ≈ 12° / 8°.
@@ -293,6 +294,8 @@ lift:
   # silhouette, avec le même comptage que x_ac (cohérence S_ref / x_ac / C_Lα) ; 0.0846 est à 1.3 %, dans
   # l'incertitude.
   # Plage ±10 % (ombre et perspective de la photo, échelle, contour des panneaux) : [0.0771, 0.0943] m².
+  # NB : la borne haute dépasse la silhouette totale AVEC panneaux (0.0920) ; ±10 % gardé par symétrie,
+  # la borne haute est donc pessimiste.
   S_ref:
     valeur: 0.0857
     unite: "m2"
