@@ -29,10 +29,10 @@ SCENARIOS = {
 
 def schedule_for(name):
     _, extra = SCENARIOS[name]
-    cruise = Commands(**CRUISE)
     if name.startswith("droit"):
         cmd = Commands(**{**CRUISE, **extra})
         return lambda t: cmd
+    cruise = Commands(**CRUISE)
     man = Commands(**{**CRUISE, **extra})
     return lambda t: cruise if t < T_START else man
 

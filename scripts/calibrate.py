@@ -40,7 +40,8 @@ def main():
               f"cible {PITCH_AMP_REF / DEG:g}°)")
     c_pitch = c_res["nominal"][0]
     c_lo = min(c for c, _ in c_res.values())
-    c_hi = max(c for c, _ in c_res.values())
+    # Borne haute : 2× la valeur calée couvre la lecture « 16° = amplitude » de la fig. 11.
+    c_hi = max(2 * c_pitch, *(c for c, _ in c_res.values()))
 
     print("\n# --- à reporter dans config/manta.yaml (section propulsion) ---")
     print(f"k_x: {k_x:.6g}  incertitude: [{k_x_lo:.6g}, {k_x_hi:.6g}]")

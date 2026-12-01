@@ -55,14 +55,36 @@ MANEUVERS = {
 # moyens, gouvernes = traînée ∝ sin θ). L'amortissement en q seul stabilise : ça passe au coin
 # traînée max, ça diverge (oscillation lente ≈ 0,125 Hz qui croît) au coin traînée min et, au
 # nominal, dès A_m = 30° à 1 Hz.
-WHY_PITCH_UNSTABLE = ("tangage instable en nage : oscillation lente ≈ 0,125 Hz qui croît (moment "
-                      "de Munk ≈ 3,2·u² N·m/rad non compensé, rappel W·z_g ≈ 0,09 N·m/rad)")
-WHY_PITCH_AMP = ("c_pitch·A·ω² avec fréquence propre de tangage √(W·z_g/(I_yy+M_q)) ≈ 0,51 Hz : "
-                 "résonance amortie à 0,5 Hz, réponse ≈ c·A/(I_yy+M_q) indépendante de f au-dessus ; "
-                 "amplitude à 1 Hz ≥ amplitude à 0,5 Hz (nominal 7,8° vs 6,8°)")
-WHY_ALPHA_D = ("α_d donne bien d'abord du roulis (p domine sur la 1re seconde), puis l'inclinaison "
-               "crée une dérive v amplifiée par le moment de Munk en lacet (aucun rappel en lacet) : "
-               "le virage r domine sur 4 s (mécanisme probable)")
+WHY_TUMBLE = ("culbute : |tangage| ≥ 30° dans la fenêtre d'analyse (oscillation lente ≈ 0,125 Hz "
+              "qui croît) ; mécanisme probable : moment de Munk ≈ 3,2·u² N·m/rad non compensé par "
+              "le rappel W·z_g ≈ 0,09 N·m/rad")
+WHY_PITCH_AMP = ("amplitude à 1 Hz ≥ amplitude à 0,5 Hz (nominal 7,8° vs 6,8°) ; mécanisme probable : "
+                 "c_pitch·A·ω² avec fréquence propre de tangage √(W·z_g/(I_yy+M_q)) ≈ 0,51 Hz, "
+                 "résonance amortie à 0,5 Hz, réponse ≈ c·A/(I_yy+M_q) indépendante de f au-dessus")
+WHY_PITCH_AMP_TUMBLE = WHY_PITCH_AMP + " ; ici en plus l'amplitude à 1 Hz (≈ 33°) vient de la culbute"
+WHY_ALPHA_D = ("sur 4 s, r domine p ; sur la 1re seconde p domine (test fenêtre 1 s) : l'effet α_d → "
+               "roulis existe, le résultat à 4 s reflète une dérive ; mécanisme probable : "
+               "l'inclinaison crée une dérive v amplifiée par le moment de Munk en lacet (aucun rappel)")
+MIN = ("b2_drag_min", "b3_drag_min")
+MAX = ("b2_drag_max", "b3_drag_max")
+TUMBLE_MAX = 30 * DEG  # Bianchi 2023 fig. 11 : |tangage| ≤ 0,3 rad ≈ 17° en nage droite
+
+
+def max_pitch(r, mask):
+    return float(np.max(np.abs(r.euler[mask, 1])))
+
+
+def assert_no_tumble(checks):
+    """checks : [(étiquette, run, masque)]. Chaque scénario utilisé par un critère doit rester
+    sous TUMBLE_MAX sur sa fenêtre d'analyse : une ligne verte = critère tenu ET pas de culbute.
+    Les manœuvres θ_m (tangage commandé) en sont exemptées ; leur croisière de départ est vérifiée."""
+    bad = {lab: round(max_pitch(r, m) / DEG, 1) for lab, r, m in checks if max_pitch(r, m) >= TUMBLE_MAX}
+    assert not bad, f"culbute (|θ| max en °) : {bad}"
+
+
+def cruise_check(res, start):
+    r = res[start]
+    return (f"croisière {start}", r, window(r, 8.0))
 
 
 def _params(names, xfails):
@@ -127,7 +149,9 @@ def test_corner_k_x_balances_drag(case):
 # --- Critères spec §7 (lents) ----------------------------------------------------------------
 
 @pytest.mark.slow
-@pytest.mark.parametrize("case", CASES)
+@pytest.mark.parametrize("case", _params(CASES, {
+    "nominal": WHY_TUMBLE + " (A = 30°, 1 Hz : 62°)",
+    **{c: WHY_TUMBLE + " (A = 20° et 30°, 1 Hz : 35° et 72°)" for c in MIN}}))
 def test_speed_increases_with_frequency_and_amplitude(results, case):
     r = results[case]
     u_f = [u_mean(r[(20, f)]) for f in (0.5, 0.75, 1.0)]
@@ -136,46 +160,43 @@ def test_speed_increases_with_frequency_and_amplitude(results, case):
     assert u_A[0] < u_A[1] < u_A[2], u_A
     assert 0.075 <= u_f[0] <= 0.225, u_f[0]
     assert 0.2 <= u_f[2] <= 0.6, u_f[2]
+    assert_no_tumble([(k, r[k], window(r[k], W_MEAN))
+                      for k in ((20, 0.5), (20, 0.75), (20, 1.0), (10, 1.0), (30, 1.0))])
 
 
 @pytest.mark.slow
 @pytest.mark.parametrize("case, f", _params(
     [(c, f) for c in CASES for f in (0.5, 0.75, 1.0)],
-    {f"{c}-1.0": WHY_PITCH_UNSTABLE for c in ("b2_drag_min", "b3_drag_min")}))
+    {f"{c}-1.0": WHY_TUMBLE + " (pic FFT à 0,125 Hz)" for c in MIN}))
 def test_pitch_oscillates_at_flapping_frequency(results, case, f):
     r = results[case][(20, f)]
     assert abs(pitch_peak_frequency(r, W_FFT) - f) <= 0.05
+    assert_no_tumble([((20, f), r, window(r, W_FFT))])
 
 
 @pytest.mark.slow
-@pytest.mark.parametrize("case", _params(CASES, {c: WHY_PITCH_AMP for c in CASES}))
+@pytest.mark.parametrize("case", _params(CASES, {**{c: WHY_PITCH_AMP for c in ("nominal", *MAX)},
+                    **{c: WHY_PITCH_AMP_TUMBLE for c in MIN}}))
 def test_pitch_amplitude_decreases_with_frequency(results, case):
     a05 = pitch_amplitude(results[case][(20, 0.5)], W_MEAN)
     a1 = pitch_amplitude(results[case][(20, 1.0)], W_MEAN)
     assert a1 < a05, (a05 / DEG, a1 / DEG)
+    assert_no_tumble([(k, results[case][k], window(results[case][k], W_MEAN))
+                      for k in ((20, 0.5), (20, 1.0))])
 
 
 @pytest.mark.slow
-@pytest.mark.parametrize("case, A_deg, f", _params(
-    [(c, *s) for c in CASES for s in SPEED],
-    {**{f"nominal-{A}-{f}": WHY_PITCH_UNSTABLE for A, f in ((30, 1.0), (45, 0.75))},
-     **{f"{c}-{A}-{f}": WHY_PITCH_UNSTABLE for c in ("b2_drag_min", "b3_drag_min")
-        for A, f in ((20, 1.0), (30, 1.0), (45, 0.75))}}))
-def test_rectilinear_swimming_pitch_stays_bounded(results, case, A_deg, f):
-    """Hors spec §7 : garde-fou pour que les critères ci-dessus ne passent pas sur un robot qui
-    culbute. Bianchi 2023 fig. 11 : |tangage| ≤ 0,3 rad ≈ 17° en nage droite ; seuil 30°."""
-    r = results[case][(A_deg, f)]
-    assert np.max(np.abs(r.euler[window(r, 8.0), 1])) < 30 * DEG
-
-
-@pytest.mark.slow
-@pytest.mark.parametrize("case", CASES)
+@pytest.mark.parametrize("case", _params(
+    CASES, {c: WHY_TUMBLE + " (croisière de départ A = 20°, 1 Hz : 35°)" for c in MIN}))
 def test_A_d_turns(results, case):
     r = {k: mean_last(results[case][k], results[case][k].nu[:, 5], 2.0)
          for k in ("A_d+10", "A_d+20", "A_d-20")}
     # A_d < 0 : aile gauche plus forte → virage à droite, r > 0 (test_stronger_left_fin_turns_right)
     assert r["A_d-20"] > 0 and r["A_d+20"] < 0, r
     assert abs(r["A_d+20"]) > abs(r["A_d+10"]) > 0, r
+    res = results[case]
+    assert_no_tumble([cruise_check(res, CRUISE)]
+                     + [(k, res[k], window(res[k], 2.0)) for k in ("A_d+10", "A_d+20", "A_d-20")])
 
 
 def _offset(res, name, col, getter):
@@ -185,7 +206,8 @@ def _offset(res, name, col, getter):
 
 
 @pytest.mark.slow
-@pytest.mark.parametrize("case", CASES)
+@pytest.mark.parametrize("case", _params(
+    CASES, {c: WHY_TUMBLE + " (croisière de départ et nage droite : 33–39°)" for c in MIN}))
 def test_alpha_m_climbs_or_dives_weakly(results, case):
     res = results[case]
     dz = {s: _offset(res, f"alpha_m{s}", 2, lambda r: r.pos) for s in "+-"}
@@ -194,15 +216,28 @@ def test_alpha_m_climbs_or_dives_weakly(results, case):
         rate_alpha = abs(_offset(res, f"alpha_m{s}", 1, lambda r: r.euler)) / T_MAN
         rate_theta = abs(_offset(res, f"theta_m{s}", 1, lambda r: r.euler)) / T_MAN
         assert rate_alpha < rate_theta, (s, rate_alpha, rate_theta)
+    # fenêtre d'analyse : dernière période (offsets) ; θ_m± exemptés (tangage commandé)
+    assert_no_tumble([cruise_check(res, CRUISE)]
+                     + [(k, res[k], window(res[k], 1.0)) for k in ("base", "alpha_m+", "alpha_m-")])
+
+
+T4 = (("t4_A_d", 5), ("t4_alpha_d", 3), ("t4_theta_m", 4))
+T4_WINDOWS = (1.0, T_MAN)  # 1re seconde après l'échelon (effet direct) et manœuvre entière
 
 
 @pytest.mark.slow
-@pytest.mark.parametrize("case, name, axis", _params(
-    [(c, n, a) for c in CASES for n, a in (("t4_A_d", 5), ("t4_alpha_d", 3), ("t4_theta_m", 4))],
-    {f"{c}-t4_alpha_d-3": WHY_ALPHA_D for c in CASES}))
-def test_dominant_effects_table4(results, case, name, axis):
-    """Parmi les vitesses angulaires (p, q, r), seules comparables entre elles (rad/s)."""
+@pytest.mark.parametrize("case, name, axis, win", _params(
+    [(c, n, a, w) for c in CASES for n, a in T4 for w in T4_WINDOWS],
+    {**{f"{c}-{n}-{a}-{w}": WHY_TUMBLE + " (croisière A_m = 45°, 0,75 Hz : 73–90°)"
+        for c in ("nominal", *MIN) for n, a in T4 for w in T4_WINDOWS},
+     **{f"{c}-t4_alpha_d-3-{T_MAN}": WHY_ALPHA_D for c in MAX}}))
+def test_dominant_effects_table4(results, case, name, axis, win):
+    """Parmi les vitesses angulaires (p, q, r), seules comparables entre elles (rad/s), RMS de
+    ν − ν_base sur [0, win]. Les deux fenêtres sont rapportées ; aucune ne suffit seule."""
     res = results[case]
-    diff = res[name].nu[:, 3:] - res["t4_base"].nu[:, 3:]
+    m = res[name].t <= win + 1e-9
+    diff = res[name].nu[m, 3:] - res["t4_base"].nu[m, 3:]
     rms = np.sqrt(np.mean(diff ** 2, axis=0))
     assert int(np.argmax(rms)) + 3 == axis, rms
+    names = ("t4_base", name) if name != "t4_theta_m" else ("t4_base",)
+    assert_no_tumble([cruise_check(res, CRUISE_T4)] + [(k, res[k], m) for k in names])

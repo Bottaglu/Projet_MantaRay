@@ -226,12 +226,14 @@ propulsion:
   # Bianchi 2023 fig. 11 (PDF p. 13, relevé sur la figure) : à 0,5 Hz le tangage va d'env. −0,22 à
   # +0,15 rad (≈ 21–25° crête-à-crête), à 1 Hz d’env. −0,1 à +0,2 rad (≈ 14–18° crête-à-crête) ; une amplitude de 16° (32° crête-à-crête) est exclue par la figure :
   # les « 24° / 16° » du texte sont des CRÊTE-À-CRÊTE, soit des amplitudes ≈ 12° / 8°.
-  # Incertitude : borne haute = recalage au coin traînée max (0.0142) ; au coin traînée min le
-  # tangage est instable à 1 Hz (oscillation lente ≈ 0,125 Hz qui croît), calage impossible.
+  # Incertitude : borne haute = 2× la valeur calée (0.0160), pour couvrir la lecture alternative
+  # « 16° = amplitude » (réponse ≈ linéaire en c_pitch) ; elle couvre aussi le recalage au coin
+  # traînée max (0.0142). Au coin traînée min le tangage est instable à 1 Hz (oscillation lente
+  # ≈ 0,125 Hz qui croît), calage impossible.
   c_pitch:
     valeur: 0.00802368
     unite: "N.m.s2"
-    incertitude: [0.00802368, 0.0142126]
+    incertitude: [0.00802368, 0.0160474]
     source: "ESTIMATION provisoire : dichotomie sur Bianchi 2023 §3.2 fig. 11 (16° crête-à-crête à 1 Hz, A = 20°), scripts/calibrate.py"
   pitch_disturbance_on:
     valeur: 1
