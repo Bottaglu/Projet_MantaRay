@@ -51,6 +51,7 @@ body:
     unite: "-"
     incertitude: [0.98, 1.02]
     source: "Bianchi 2023 §2 (flottabilité neutre)"
+  # ESTIMATION sans formule : valeur devinée, justification : CdM quelques mm sous le CdP (Bianchi §2 « aligné »), 0.005 m ≈ 6 % de l'épaisseur 0.078 m
   z_g:
     valeur: 0.005
     unite: "m"
@@ -76,78 +77,78 @@ body:
       incertitude: [0.00473, 0.0142]
       source: "ESTIMATION ±50 % : ellipsoïde plein"
   added_mass:
-    # X_u̇ ≈ 0.16 m : ellipsoïde allongé selon x (coefficient de Lamb k1 ≈ 0.16 pour a/b≈1.4, c/b≈0.4) ; ordre de grandeur
+    # Masse ajoutée stockée en MAGNITUDE POSITIVE (Task 5 : M_A = diag(valeurs), inertie ajoutée positive). X_u̇ = k1·m, k1≈0.16 (Lamb, ellipsoïde allongé selon x), m=1.86 → 0.30 kg
     u:
       valeur: 0.3
       unite: "kg"
-      incertitude: [0.15, 0.44999999999999996]
+      incertitude: [0.15, 0.45]
       source: "ESTIMATION ±50 % : ellipsoïde aplati (formes de Lamb), module du coefficient"
-    # Y_v̇ ≈ 0.5 m : mouvement latéral de l'ellipsoïde aplati (Lamb k2) ; ordre de grandeur
+    # Masse ajoutée stockée en MAGNITUDE POSITIVE (Task 5 : M_A = diag(valeurs), inertie ajoutée positive). Y_v̇ = k2·m, k2≈0.5 (Lamb, ellipsoïde aplati, mouvement latéral), m=1.86 → 0.93, arrondi 1.0 kg
     v:
       valeur: 1.0
       unite: "kg"
       incertitude: [0.5, 1.5]
       source: "ESTIMATION ±50 % : ellipsoïde aplati (formes de Lamb), module du coefficient"
-    # Z_ẇ ≈ 8/3 ρ r^3 avec r≈0.11 m (disque équivalent, mouvement normal au plan) ≈ 3.5 kg, arrondi
+    # Masse ajoutée stockée en MAGNITUDE POSITIVE (Task 5 : M_A = diag(valeurs), inertie ajoutée positive). Z_ẇ = 8/3·ρ·r³, r≈0.11 m (disque équivalent, mouvement normal) = 3.5 kg
     w:
-      valeur: 3.0
+      valeur: 3.5
       unite: "kg"
-      incertitude: [1.5, 4.5]
+      incertitude: [1.75, 5.25]
       source: "ESTIMATION ±50 % : ellipsoïde aplati (formes de Lamb), module du coefficient"
-    # K_ṗ ≈ 0.25 Ixx ; ellipsoïde aplati
+    # Masse ajoutée stockée en MAGNITUDE POSITIVE (Task 5 : M_A = diag(valeurs), inertie ajoutée positive). K_ṗ = 0.25·Ixx = 0.25·0.00375 = 0.00094, arrondi 0.001 kg.m2 (coefficient 0.25 deviné, ellipsoïde aplati)
     p:
       valeur: 0.001
       unite: "kg.m2"
       incertitude: [0.0005, 0.0015]
       source: "ESTIMATION ±50 % : ellipsoïde aplati (formes de Lamb), module du coefficient"
-    # M_q̇ ≈ 0.3 Iyy ; ellipsoïde aplati
+    # Masse ajoutée stockée en MAGNITUDE POSITIVE (Task 5 : M_A = diag(valeurs), inertie ajoutée positive). M_q̇ = 0.3·Iyy = 0.3·0.00685 = 0.0021, arrondi 0.002 kg.m2 (coefficient 0.3 deviné)
     q:
       valeur: 0.002
       unite: "kg.m2"
       incertitude: [0.001, 0.003]
       source: "ESTIMATION ±50 % : ellipsoïde aplati (formes de Lamb), module du coefficient"
-    # N_ṙ ≈ 0.3 Izz ; ellipsoïde aplati
+    # Masse ajoutée stockée en MAGNITUDE POSITIVE (Task 5 : M_A = diag(valeurs), inertie ajoutée positive). N_ṙ = 0.3·Izz = 0.3·0.00947 = 0.0028, arrondi 0.003 kg.m2 (coefficient 0.3 deviné)
     r:
       valeur: 0.003
       unite: "kg.m2"
-      incertitude: [0.0015, 0.0045000000000000005]
+      incertitude: [0.0015, 0.0045]
       source: "ESTIMATION ±50 % : ellipsoïde aplati (formes de Lamb), module du coefficient"
   drag_lin:
-    # ≈ 2·ζ·sqrt(k m) ; ordre de grandeur
+    # Linéarisation de la traînée quadratique : drag_lin = drag_quad·v_ref, v_ref=0.3 m/s (vitesse typique) → 1.7·0.3 = 0.51 N.s/m
     u:
-      valeur: 1.0
+      valeur: 0.51
       unite: "N.s/m"
-      incertitude: [0.5, 2.0]
+      incertitude: [0.255, 1.02]
       source: "ESTIMATION plage ×0.5…×2 : ordre de grandeur plaque/ellipsoïde"
-    # idem, surface latérale plus grande
+    # Linéarisation de la traînée quadratique : drag_lin = drag_quad·v_ref, v_ref=0.3 m/s (vitesse typique) → 8.0·0.3 = 2.4 N.s/m
     v:
-      valeur: 3.0
+      valeur: 2.4
       unite: "N.s/m"
-      incertitude: [1.5, 6.0]
+      incertitude: [1.2, 4.8]
       source: "ESTIMATION plage ×0.5…×2 : ordre de grandeur plaque/ellipsoïde"
-    # idem, surface plane (face au flux)
+    # Linéarisation de la traînée quadratique : drag_lin = drag_quad·v_ref, v_ref=0.3 m/s (vitesse typique) → 22.7·0.3 = 6.81 N.s/m
     w:
-      valeur: 6.0
+      valeur: 6.81
       unite: "N.s/m"
-      incertitude: [3.0, 12.0]
+      incertitude: [3.405, 13.62]
       source: "ESTIMATION plage ×0.5…×2 : ordre de grandeur plaque/ellipsoïde"
-    # ordre de grandeur
+    # Linéarisation : drag_lin = drag_quad·ω_ref, ω_ref=0.5 rad/s (vitesse angulaire typique) → 0.0486·0.5 = 0.0243 N.m.s
     p:
-      valeur: 0.02
+      valeur: 0.0242784
       unite: "N.m.s"
-      incertitude: [0.01, 0.04]
+      incertitude: [0.0121392, 0.0485567]
       source: "ESTIMATION plage ×0.5…×2 : ordre de grandeur plaque/ellipsoïde"
-    # ordre de grandeur
+    # Linéarisation : drag_lin = drag_quad·ω_ref, ω_ref=0.5 rad/s (vitesse angulaire typique) → 0.0959·0.5 = 0.048 N.m.s
     q:
-      valeur: 0.05
+      valeur: 0.0479538
       unite: "N.m.s"
-      incertitude: [0.025, 0.1]
+      incertitude: [0.0239769, 0.0959075]
       source: "ESTIMATION plage ×0.5…×2 : ordre de grandeur plaque/ellipsoïde"
-    # ordre de grandeur
+    # Linéarisation : drag_lin = drag_quad·ω_ref, ω_ref=0.5 rad/s (vitesse angulaire typique) → 0.0338·0.5 = 0.0169 N.m.s
     r:
-      valeur: 0.05
+      valeur: 0.0169
       unite: "N.m.s"
-      incertitude: [0.025, 0.1]
+      incertitude: [0.00845, 0.0338]
       source: "ESTIMATION plage ×0.5…×2 : ordre de grandeur plaque/ellipsoïde"
   drag_quad:
     # ½·ρ·S·C_D, S=π/4·l·e≈0.0113 m², C_D≈0.3 → 1.7
@@ -162,29 +163,29 @@ body:
       unite: "kg/m"
       incertitude: [4.0, 16.0]
       source: "ESTIMATION plage ×0.5…×2 : ordre de grandeur plaque/ellipsoïde"
-    # ½·ρ·S·C_D, S=π/4·L·l≈0.0378 m², C_D≈1.2 → 22.7
+    # ½·ρ·S·C_D, S=π/4·L·l=0.0378 m², C_D=1.2 → 22.7 kg/m
     w:
-      valeur: 22.0
+      valeur: 22.7
       unite: "kg/m"
-      incertitude: [11.0, 44.0]
+      incertitude: [11.35, 45.4]
       source: "ESTIMATION plage ×0.5…×2 : ordre de grandeur plaque/ellipsoïde"
-    # ordre de grandeur (½ρ·C_D·S·bras^3)
+    # k_p = k_w·b²/4 = 22.7·0.0925²/4 = 0.049 kg.m2 (heuristique : plaque qui tourne autour de x, bras b=l/2 ; ESTIMATION sans formule validée)
     p:
-      valeur: 0.05
+      valeur: 0.0485567
       unite: "kg.m2"
-      incertitude: [0.025, 0.1]
+      incertitude: [0.0242784, 0.0971134]
       source: "ESTIMATION plage ×0.5…×2 : ordre de grandeur plaque/ellipsoïde"
-    # ordre de grandeur
+    # k_q = k_w·a²/4 = 22.7·0.13²/4 = 0.096 kg.m2 (heuristique : plaque qui tourne autour de y, bras a=L/2 ; ESTIMATION sans formule validée)
     q:
-      valeur: 0.1
+      valeur: 0.0959075
       unite: "kg.m2"
-      incertitude: [0.05, 0.2]
+      incertitude: [0.0479538, 0.191815]
       source: "ESTIMATION plage ×0.5…×2 : ordre de grandeur plaque/ellipsoïde"
-    # ordre de grandeur
+    # k_r = k_v·a²/4 = 8.0·0.13²/4 = 0.034 kg.m2 (heuristique : lacet, bras a=L/2 ; ESTIMATION sans formule validée)
     r:
-      valeur: 0.1
+      valeur: 0.0338
       unite: "kg.m2"
-      incertitude: [0.05, 0.2]
+      incertitude: [0.0169, 0.0676]
       source: "ESTIMATION plage ×0.5…×2 : ordre de grandeur plaque/ellipsoïde"
 
 propulsion:
@@ -254,31 +255,37 @@ caudal:
     source: "ESTIMATION ½·ρ·S·C_D avec S≈0.005 m², C_D≈1.2 → 3 ; plage ×0.5…×2"
 
 geometry:
+  # a_p = distance x du centre de poussée des ailes au CdM ≈ 0.4·L = 0.104 → 0.10 m ; sens à confirmer par Lucien ; ESTIMATION sans formule validée (CAO non figée).
   a_p:
     valeur: 0.1
     unite: "m"
     incertitude: [0.05, 0.2]
     source: "ESTIMATION (CAO non figée) ; ordre de grandeur depuis les dimensions Bianchi 2023 §2 ; sens exact des symboles à confirmer par Lucien"
+  # b_p = distance y du centre de poussée d'une aile à l'axe x ≈ l/2 + 0.11 = 0.20 m (0.11 m = demi-aile supposée) ; sens à confirmer par Lucien ; ESTIMATION sans formule validée (CAO non figée).
   b_p:
     valeur: 0.2
     unite: "m"
     incertitude: [0.1, 0.3]
     source: "ESTIMATION (CAO non figée) ; ordre de grandeur depuis les dimensions Bianchi 2023 §2 ; sens exact des symboles à confirmer par Lucien"
+  # a_c = distance z du centre de gouverne au CdM ≈ 0.4·e = 0.031 → 0.03 m ; sens à confirmer par Lucien ; ESTIMATION sans formule validée (CAO non figée).
   a_c:
     valeur: 0.03
     unite: "m"
     incertitude: [0.01, 0.06]
     source: "ESTIMATION (CAO non figée) ; ordre de grandeur depuis les dimensions Bianchi 2023 §2 ; sens exact des symboles à confirmer par Lucien"
+  # b_c = distance y du centre de gouverne à l'axe x ≈ 0.27·l = 0.05 m ; sens à confirmer par Lucien ; ESTIMATION sans formule validée (CAO non figée).
   b_c:
     valeur: 0.05
     unite: "m"
     incertitude: [0.02, 0.1]
     source: "ESTIMATION (CAO non figée) ; ordre de grandeur depuis les dimensions Bianchi 2023 §2 ; sens exact des symboles à confirmer par Lucien"
+  # l_c = distance x du centre de gouverne au CdM ≈ 0.58·L = 0.15 m ; sens à confirmer par Lucien ; ESTIMATION sans formule validée (CAO non figée).
   l_c:
     valeur: 0.15
     unite: "m"
     incertitude: [0.08, 0.25]
     source: "ESTIMATION (CAO non figée) ; ordre de grandeur depuis les dimensions Bianchi 2023 §2 ; sens exact des symboles à confirmer par Lucien"
+  # d_le = distance x de l'axe du servo (bord d'attaque) au CdM ≈ 0.35·L = 0.091 → 0.09 m ; sens à confirmer par Lucien ; ESTIMATION sans formule validée (CAO non figée).
   d_le:
     valeur: 0.09
     unite: "m"

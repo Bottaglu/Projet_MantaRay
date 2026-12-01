@@ -24,6 +24,7 @@ def test_every_entry_is_sourced():
     leaves = list(_leaves(raw))
     assert len(leaves) > 30
     for name, leaf in leaves:
+        assert isinstance(leaf, dict), f"{name}: feuille non conforme"
         for field in ("valeur", "unite", "incertitude", "source"):
             assert field in leaf, f"{name}: champ {field} manquant"
         assert str(leaf["source"]).strip(), f"{name}: source vide"
@@ -53,3 +54,8 @@ def test_overrides_applied():
 def test_bounds_in_si():
     lo, hi = bounds()["servo.max_rate"]
     assert (lo, hi) == pytest.approx((np.deg2rad(300), np.deg2rad(353)))
+
+
+def test_unknown_override_rejected():
+    with pytest.raises(KeyError):
+        load_config(overrides={"propulsion.zzz": 1.0})
