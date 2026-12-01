@@ -189,24 +189,28 @@ body:
       source: "ESTIMATION plage ×0.5…×2 : ordre de grandeur plaque/ellipsoïde"
 
 propulsion:
-  # PLACEHOLDER
+  # CALAGE PROVISOIRE (scripts/calibrate.py), à remplacer par les mesures au banc.
+  # Loi f_x = k_x·|A|^a·ω^b (A en rad, ω en rad/s ; unité de k_x : N·s^b). Régime établi, 2 ailes :
+  # 2·k_x·A^a·ω^b = d_lin,u·u + d_quad,u·u², A = 20°, f = 1 Hz, u = 0,4 m/s
+  # → k_x = (0.51·0.4 + 1.7·0.16)/(2·0.3491²·6.2832²) = 0.476/9.62 = 0.04948.
+  # Incertitude = k_x recalé aux 4 coins b ∈ {2, 3} × traînée {min, max} (b = 3 : 0.0039…0.0157).
   k_x:
-    valeur: 1.0
-    unite: "N"
-    incertitude: [0, 1000]
-    source: "ESTIMATION provisoire — recalée Task 8 (calage Bianchi 2023 §3.2)"
-  # PLACEHOLDER
+    valeur: 0.0494769
+    unite: "N.s^b"
+    incertitude: [0.00393725, 0.0989538]
+    source: "ESTIMATION provisoire : calage analytique sur Bianchi 2023 §3.2 (u = 0,4 m/s à A = 20°, f = 1 Hz), scripts/calibrate.py"
+  # k_yz = 0.3·k_x (choix par défaut sans donnée, accepté par Lucien) ; plage [0, k_x].
   k_yz:
-    valeur: 1.0
-    unite: "N"
-    incertitude: [0, 1000]
-    source: "ESTIMATION provisoire — recalée Task 8 (calage Bianchi 2023 §3.2)"
-  # PLACEHOLDER
+    valeur: 0.0148431
+    unite: "N.s^b"
+    incertitude: [0, 0.0494769]
+    source: "ESTIMATION sans donnée (spec §5.7) : k_yz = 0,3·k_x"
+  # f_le à zéro au départ : aucune mesure ne la sépare de f_x (décision de Lucien) ; plage [0, k_x].
   k_le:
-    valeur: 1.0
-    unite: "N"
-    incertitude: [0, 1000]
-    source: "ESTIMATION provisoire — recalée Task 8 (calage Bianchi 2023 §3.2)"
+    valeur: 0
+    unite: "N.s^b"
+    incertitude: [0, 0.0494769]
+    source: "ESTIMATION sans donnée (spec §5.7) : k_le = 0 par défaut"
   a:
     valeur: 2
     unite: "-"
@@ -217,12 +221,18 @@ propulsion:
     unite: "-"
     incertitude: [2, 3]
     source: "Spec §5.4"
-  # PLACEHOLDER
+  # Moment parasite c_pitch·|A_m_eff|·ω²·sin(phase). Dichotomie sur simulate (scripts/calibrate.py) :
+  # demi-amplitude crête-à-crête du tangage = 8° à A = 20°, f = 1 Hz (12 s simulées, 4 dernières s).
+  # Bianchi 2023 fig. 11 (PDF p. 13, relevé sur la figure) : à 0,5 Hz le tangage va d'env. −0,22 à
+  # +0,15 rad (≈ 21–25° crête-à-crête), à 1 Hz d’env. −0,1 à +0,2 rad (≈ 14–18° crête-à-crête) ; une amplitude de 16° (32° crête-à-crête) est exclue par la figure :
+  # les « 24° / 16° » du texte sont des CRÊTE-À-CRÊTE, soit des amplitudes ≈ 12° / 8°.
+  # Incertitude : borne haute = recalage au coin traînée max (0.0142) ; au coin traînée min le
+  # tangage est instable à 1 Hz (oscillation lente ≈ 0,125 Hz qui croît), calage impossible.
   c_pitch:
-    valeur: 0.001
+    valeur: 0.00802368
     unite: "N.m.s2"
-    incertitude: [0, 1000]
-    source: "ESTIMATION provisoire — recalée Task 8 (calage Bianchi 2023 §3.2)"
+    incertitude: [0.00802368, 0.0142126]
+    source: "ESTIMATION provisoire : dichotomie sur Bianchi 2023 §3.2 fig. 11 (16° crête-à-crête à 1 Hz, A = 20°), scripts/calibrate.py"
   pitch_disturbance_on:
     valeur: 1
     unite: "-"
