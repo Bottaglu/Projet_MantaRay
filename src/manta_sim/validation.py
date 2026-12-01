@@ -7,7 +7,10 @@ Calage (PROVISOIRE, à remplacer par les mesures au banc) :
    2·k_x·A^a·ω^b = d_lin·u + d_quad·u², avec A = 20°, f = 1 Hz, u = 0,4 m/s.
 2. c_pitch par dichotomie sur `simulate` : demi-amplitude crête-à-crête du tangage à
    A = 20°, f = 1 Hz égale à 8° (Bianchi : « 16° » lu crête-à-crête sur la fig. 11).
-3. k_yz = 0,3·k_x et k_le = 0 : aucune donnée (spec §5.7), choix par défaut du propriétaire.
+3. drag_quad.r par dichotomie (après c_pitch, qui l'influence à peine) : vitesse de lacet moyenne
+   du cas Bianchi « still » (aile gauche 20°, droite immobile, 1 Hz) égale à 0,36 rad/s.
+   Recalé au nominal seulement : aux coins, drag_quad.r est lui-même un paramètre à sa borne.
+4. k_yz = 0,3·k_x et k_le = 0 : aucune donnée (spec §5.7), choix par défaut du propriétaire.
 
 Plage de validation : coins b ∈ {2, 3} × traînée {min, max} (toutes les traînées du corps à
 leur borne d'incertitude), k_x recalé à chaque coin par la formule 1, plus le nominal (YAML).
@@ -28,11 +31,17 @@ from manta_sim.sim import OpenLoop, State, simulate
 
 DEG = math.pi / 180.0
 
+# Mapping Bianchi (A_l, A_r) -> (A_m, A_d) via éq. (7) de Scudeletti : A1 = A_m − A_d/2,
+# A2 = −(A_m + A_d/2), aile 1 = gauche ; virage à droite = aile gauche plus forte (A_d < 0).
+#   (20°, 0°) -> A_m = 10°, A_d = −20° ; (20°, 10°) -> 15°, −10° ; (20°, −20°) -> 0°, −40°.
+YAW_BIANCHI = {"still": (10, -20, 0.36), "half": (15, -10, 0.12), "opposed": (0, -40, 0.32)}
+
 # Points de calage, Bianchi 2023 §3.2 (texte p. 12-13 et fig. 11).
 A_REF = 20 * DEG
 F_REF = 1.0
 U_REF = 0.4
 PITCH_AMP_REF = 8 * DEG  # demi-crête-à-crête ; « 16° » de Bianchi = crête-à-crête (fig. 11)
+YAW_REF = 0.36           # rad/s, Bianchi 2023 §3.2 : aile gauche 20°, droite immobile, 1 Hz
 K_YZ_RATIO = 0.3         # ESTIMATION sans donnée (spec §5.7)
 
 _AXES = ("u", "v", "w", "p", "q", "r")
@@ -145,3 +154,28 @@ def calibrate_c_pitch(case: str = "nominal", extra: dict[str, float] | None = No
             hi = mid
     c = (lo + hi) / 2
     return c, amp(c)
+
+
+def yaw_rate(cfg: dict, key: str = "still", t_end: float = 10.0, window_s: float = 4.0) -> float:
+    """Vitesse de lacet moyenne (rad/s) d'un cas Bianchi de YAW_BIANCHI, à 1 Hz."""
+    A_m, A_d, _ = YAW_BIANCHI[key]
+    r = run(cfg, Commands(A_m=A_m * DEG, A_d=A_d * DEG, f=1.0), t_end)
+    return mean_last(r, r.nu[:, 5], window_s)
+
+
+def calibrate_yaw_damping(cfg: dict, target: float = YAW_REF, lo: float = 0.0, hi: float = 2.0,
+                          iters: int = 14) -> float:
+    """Dichotomie sur body.drag_quad.r : lacet moyen du cas « still » = target (0,36 rad/s).
+    |r| supposé décroissant avec l'amortissement. `cfg` = configuration de base (non modifiée)."""
+    def rate(k):
+        return abs(yaw_rate({**cfg, "body.drag_quad.r": k}))
+
+    if rate(lo) < target or rate(hi) > target:
+        raise ValueError(f"drag_quad.r hors de [{lo}, {hi}] : élargir les bornes")
+    for _ in range(iters):
+        mid = (lo + hi) / 2
+        if rate(mid) > target:
+            lo = mid
+        else:
+            hi = mid
+    return (lo + hi) / 2

@@ -187,12 +187,18 @@ body:
       unite: "kg.m2"
       incertitude: [0.0479538, 0.191815]
       source: "ESTIMATION plage ×0.5…×2 : ordre de grandeur plaque/ellipsoïde"
-    # k_r = k_v·a²/4 = 8.0·0.13²/4 = 0.034 kg.m2 (heuristique : lacet, bras a=L/2 ; ESTIMATION sans formule validée)
+    # CALÉ (scripts/calibrate.py, après c_pitch) : dichotomie pour que le cas Bianchi « still »
+    # (aile gauche 20°, droite immobile, 1 Hz ; A_m = 10°, A_d = −20°) donne r = 0,36 rad/s en moyenne
+    # sur 4 s après 10 s. Valeur heuristique d'origine : k_v·a²/4 = 8,0·0,13²/4 = 0,034 ; le calage
+    # donne ×10,6 (amortissement de lacet bien supérieur à celui d'une plaque : la dissipation
+    # compense les coefficients propulsifs k_yz = 0,3·k_x, sans donnée, et le lacet quasi stationnaire).
+    # Calé au nominal seulement : aux coins de validation, drag_quad.r est lui-même mis à sa borne.
+    # drag_lin.r (0,0169) n'est PAS recalé (hors périmètre) : il ne vaut plus 0,5·drag_quad.r.
     r:
-      valeur: 0.0338
+      valeur: 0.357849
       unite: "kg.m2"
-      incertitude: [0.0169, 0.0676]
-      source: "ESTIMATION plage ×0.5…×2 : ordre de grandeur plaque/ellipsoïde"
+      incertitude: [0.178925, 0.715698]
+      source: "ESTIMATION / calage Bianchi 2023 §3.2 (r = 0,36 rad/s)"
 
 propulsion:
   # CALAGE PROVISOIRE (scripts/calibrate.py), à remplacer par les mesures au banc.
@@ -229,17 +235,19 @@ propulsion:
     source: "Spec §5.4"
   # Moment parasite c_pitch·|A_m_eff|·ω²·sin(phase). Dichotomie sur simulate (scripts/calibrate.py) :
   # demi-amplitude crête-à-crête du tangage = 8° à A = 20°, f = 1 Hz (12 s simulées, 4 dernières s).
+  # RECALÉ avec la portance et l'incidence caudale (Tasks 9-10) : 0,00802 (calage sans portance
+  # ni incidence caudale, Task 1) → 0,01117.
   # Bianchi 2023 fig. 11 (PDF p. 13, relevé sur la figure) : à 0,5 Hz le tangage va d'env. −0,22 à
   # +0,15 rad (≈ 21–25° crête-à-crête), à 1 Hz d’env. −0,1 à +0,2 rad (≈ 14–18° crête-à-crête) ; une amplitude de 16° (32° crête-à-crête) est exclue par la figure :
   # les « 24° / 16° » du texte sont des CRÊTE-À-CRÊTE, soit des amplitudes ≈ 12° / 8°.
-  # Incertitude : borne haute = 2× la valeur calée (0.0160), pour couvrir la lecture alternative
+  # Incertitude : borne haute = 2× la valeur calée (0.02234), pour couvrir la lecture alternative
   # « 16° = amplitude » (réponse ≈ linéaire en c_pitch) ; elle couvre aussi le recalage au coin
-  # traînée max (0.0142). Au coin traînée min le tangage est instable à 1 Hz (oscillation lente
+  # traînée max (0.01754). Au coin traînée min le tangage est instable à 1 Hz (oscillation lente
   # ≈ 0,125 Hz qui croît), calage impossible.
   c_pitch:
-    valeur: 0.00802368
+    valeur: 0.0111707
     unite: "N.m.s2"
-    incertitude: [0.00802368, 0.0160474]
+    incertitude: [0.0111707, 0.0223413]
     source: "ESTIMATION provisoire : dichotomie sur Bianchi 2023 §3.2 fig. 11 (16° crête-à-crête à 1 Hz, A = 20°), scripts/calibrate.py"
   pitch_disturbance_on:
     valeur: 1

@@ -10,12 +10,14 @@ Durée de l'étape 1 : constante de temps d'avance τ = (m + m_a,u)/(d_lin + 2·
 T_CRUISE = 24 s ≈ 4,5 τ. Les moyennes sont prises sur des fenêtres d'un nombre entier de périodes.
 
 Ordres de grandeur (spec §7.2, §7.3). Amplitude du tangage parasite (§7.2, 24° → 16° de Bianchi) :
-déjà couverte par le calage de c_pitch (8° de demi-crête-à-crête à A = 20°, 1 Hz). Vitesse de
+déjà couverte par le calage de c_pitch (8° de demi-crête-à-crête à A = 20°, 1 Hz, 12 s simulées ;
+sur les 24 s de croisière du nominal : 7,93°). Vitesse de
 lacet en virage (§7.3) : Bianchi 2023 §3.2 donne des vitesses de lacet moyennes (0,36 rad/s une
 aile immobile, 0,12 rad/s demi-amplitude, 0,32 rad/s ailes en opposition, f = 1 Hz, A_l = 20°) ;
 les trois tests `test_yaw_rate_magnitude_*` (nominal) les comparent à un facteur ×0,5…×2.
-Ils échouent (xfail strict) : le modèle donne ≈ 0,95 rad/s et ≈ 0,86 rad/s pour les deux premiers
-(×2,6 et ×7) et 0 rad/s pour le dernier (k_le = 0, aucune donnée : spec §5.7).
+« still » est calé (drag_quad.r, Task 11) et passe. « half » et « opposed » restent des contrôles
+indépendants du calage et échouent (xfail strict) : le modèle donne ≈ 0,33 rad/s pour « half »
+(×2,7) et 0 rad/s pour « opposed » (k_le = 0, aucune donnée : spec §5.7).
 
 Échecs attendus : chaque test xfail porte `raises=` la classe d'échec attendue
 (TumbleFailure ou CriterionFailure) ; la garde anti-culbute est évaluée avant les critères, donc
@@ -31,8 +33,8 @@ import pytest
 from manta_sim.actuation import Commands
 from manta_sim.config import bounds, load_config
 from manta_sim.validation import (
-    CASES, DEG, K_YZ_RATIO, SINGLE_CORNERS, case_config, case_overrides, k_x_analytic, mean_last,
-    pitch_amplitude, pitch_peak_frequency, run, window,
+    CASES, DEG, K_YZ_RATIO, SINGLE_CORNERS, YAW_BIANCHI, YAW_REF, case_config, case_overrides,
+    k_x_analytic, mean_last, pitch_amplitude, pitch_peak_frequency, run, window, yaw_rate,
 )
 
 T_CRUISE = 24.0
@@ -68,22 +70,19 @@ MANEUVERS = {
 # compris au coin Z_ẇ max. Mécanisme probable (non démontré) : la portance
 # (Z_w ≈ −½ρ·S_ref·C_Lα·u ≈ −73 N·s/m à 0,4 m/s) fait suivre à la vitesse l'orientation du corps
 # et amortit w, donc la source du moment de Munk (m_a,w − m_a,u)·u·w.
-# Seule culbute restante : coin Z_ẇ max, manœuvre A_d depuis A_m = 45°, 0,75 Hz (33,3° ; croisière
-# et 1re seconde sous 30°).
-WHY_PITCH_AMP = ("amplitude à 1 Hz ≥ amplitude à 0,5 Hz (nominal 6,20° vs 5,42° ; traînée max 4,40° vs "
-                 "3,43–3,60° ; b2 traînée min 8,17° vs 7,95° ; x_ac 5,25°/4,42° vs 4,76°/4,18° ; "
-                 "Z_ẇ 6,04° vs 5,31°/5,48°) ; mécanisme probable (analyse antérieure à la portance, non "
-                 "refaite) : moment parasite c_pitch·A·ω² au-dessus de la fréquence propre de tangage, "
-                 "réponse ≈ c·A/(I_yy+M_q) indépendante de f ; c_pitch non recalé depuis la portance "
-                 "(Task 11)")
+# Depuis le recalage de c_pitch et du lacet (Task 11) la culbute du coin Z_ẇ max (manœuvre A_d depuis
+# A_m = 45°, 0,75 Hz, 33,3° auparavant) a disparu : plus aucune culbute sur les 9 cas.
+WHY_PITCH_AMP = ("amplitude à 1 Hz ≥ amplitude à 0,5 Hz (nominal 7,93° vs 7,01° ; b2 traînée min 10,53° vs "
+                 "10,18° ; b2 traînée max 5,64° vs 4,51° ; b3 traînée max 5,64° vs 4,70° ; x_ac min "
+                 "6,87° vs 6,23° ; x_ac max 5,81° vs 5,51° ; Z_ẇ min 7,75° vs 6,90° ; Z_ẇ max 7,79° vs "
+                 "7,09°) ; c_pitch recalé avec portance et incidence caudale (Task 11) : le verdict est "
+                 "inchangé, les deux amplitudes sont proportionnelles à c_pitch (×1,39) ; mécanisme "
+                 "probable (analyse antérieure à la portance, non refaite) : moment parasite c_pitch·A·ω² "
+                 "au-dessus de la fréquence propre de tangage, réponse ≈ c·A/(I_yy+M_q) indépendante de f")
 WHY_ALPHA_D = ("sur 4 s, r domine p ; sur la 1re seconde p domine (test fenêtre 1 s) : l'effet α_d → "
                "roulis existe, le résultat à 4 s reflète une dérive ; mécanisme probable : "
                "l'inclinaison crée une dérive v amplifiée par le moment de Munk en lacet (aucun rappel "
                "en lacet ; la portance n'agit que dans le plan x-z)")
-WHY_T4_AD_ZW = ("culbute pendant la manœuvre A_d = 20° depuis la croisière A_m = 45°, 0,75 Hz, au coin "
-                "Z_ẇ max (18,9 kg) : |θ| max 33,3° sur 4 s ; la croisière et la 1re seconde restent sous "
-                "30° ; mécanisme probable : moment de Munk ×5,8 par rapport au nominal")
-ZW = "zw_max"
 TUMBLE_MAX = 30 * DEG  # Bianchi 2023 fig. 11 : |tangage| ≤ 0,3 rad ≈ 17° en nage droite
 
 
@@ -279,8 +278,8 @@ T4_WINDOWS = (1.0, T_MAN)  # 1re seconde après l'échelon (effet direct) et man
 @pytest.mark.slow
 @pytest.mark.parametrize("case, name, axis, win", _params(
     [(c, n, a, w) for c in CASES for n, a in T4 for w in T4_WINDOWS],
-    {**{f"{c}-t4_alpha_d-3-{T_MAN}": _C(WHY_ALPHA_D) for c in CASES},
-     f"{ZW}-t4_A_d-5-{T_MAN}": _T(WHY_T4_AD_ZW)}))
+    {f"{c}-t4_alpha_d-3-{T_MAN}": _C(WHY_ALPHA_D) for c in CASES
+     if c not in ("b2_drag_max", "b3_drag_max")}))
 def test_dominant_effects_table4(results, case, name, axis, win):
     """Parmi les vitesses angulaires (p, q, r), seules comparables entre elles (rad/s), RMS de
     ν − ν_base sur [0, win]. Les deux fenêtres sont rapportées ; aucune ne suffit seule."""
@@ -294,17 +293,10 @@ def test_dominant_effects_table4(results, case, name, axis, win):
 
 
 # --- Ordre de grandeur du lacet en virage (spec §7.3), Bianchi 2023 §3.2, f = 1 Hz, nominal ----
-# Mapping Bianchi (A_l, A_r) -> (A_m, A_d) via éq. (7) : A1 = A_m − A_d/2, A2 = −(A_m + A_d/2),
-# aile 1 = gauche ; virage à droite = aile gauche plus forte (A_d < 0). Bianchi compte A_r < 0
-# pour des ailes en opposition, ce qui correspond à A1 = A2 chez Scudeletti (même signe).
-#   (20°, 0°)   -> A_m = 10°, A_d = −20° : 0,36 rad/s (aile droite immobile)
-#   (20°, 10°)  -> A_m = 15°, A_d = −10° : 0,12 rad/s (demi-amplitude)
-#   (20°, −20°) -> A_m = 0°,  A_d = −40° : 0,32 rad/s (ailes en opposition)
-YAW_BIANCHI = {"still": (10, -20, 0.36), "half": (15, -10, 0.12), "opposed": (0, -40, 0.32)}
+# Mapping Bianchi (A_l, A_r) -> (A_m, A_d) : voir manta_sim.validation.YAW_BIANCHI.
 YAW_XFAIL = {
-    "still": "modèle ≈ 0,95 rad/s contre 0,36 (×2,6) : pas de calage du lacet (k_yz = 0,3·k_x, spec §5.7)",
-    "half": "modèle ≈ 0,86 rad/s contre 0,12 (×7) : Bianchi note un lacet non constant avec avance ; "
-            "le modèle quasi stationnaire n'en rend pas compte",
+    "half": "modèle ≈ 0,33 rad/s contre 0,12 (×2,7) : Bianchi note un lacet non constant avec avance ; "
+            "le modèle quasi stationnaire n'en rend pas compte (non utilisé pour le calage)",
     "opposed": "modèle 0 rad/s contre 0,32 : k_le = 0 (aucune donnée, spec §5.7), donc aucun couple "
                "de lacet pour deux ailes en opposition",
 }
@@ -312,7 +304,8 @@ YAW_XFAIL = {
 
 @pytest.mark.slow
 @pytest.mark.parametrize("key", [pytest.param(
-    k, id=k, marks=pytest.mark.xfail(strict=True, raises=CriterionFailure, reason=YAW_XFAIL[k]))
+    k, id=k, marks=[pytest.mark.xfail(strict=True, raises=CriterionFailure, reason=YAW_XFAIL[k])]
+    if k in YAW_XFAIL else [])
     for k in YAW_BIANCHI])
 def test_yaw_rate_magnitude_within_factor_2_of_bianchi(key):
     A_m, A_d, ref = YAW_BIANCHI[key]
@@ -320,3 +313,10 @@ def test_yaw_rate_magnitude_within_factor_2_of_bianchi(key):
     assert_no_tumble([(key, r, window(r, 4.0))])
     yaw = mean_last(r, r.nu[:, 5], 4.0)
     check(0.5 * ref <= yaw <= 2.0 * ref, f"r moyen = {yaw:.3f} rad/s, Bianchi {ref} rad/s (×0,5…×2)")
+
+
+@pytest.mark.slow
+def test_yaw_damping_calibrated_on_bianchi_still():
+    """Calage de drag_quad.r (YAML) : cas « still », r simulé à ±10 % de 0,36 rad/s."""
+    r = yaw_rate(load_config(), "still")
+    assert r == pytest.approx(YAW_REF, rel=0.10)
