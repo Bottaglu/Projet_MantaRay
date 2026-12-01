@@ -119,3 +119,13 @@ def test_log_shapes():
     assert log.pos.shape == (n, 3) and log.euler.shape == (n, 3)
     assert log.nu.shape == (n, 6) and log.commands.shape == (n, 7)
     assert len(log.sensors) > 0
+
+
+def test_surge_after_yaw_90_moves_east():
+    """pos_dot = R(q)·ν : cap 90° (est), avance u > 0 → la position NED croît selon y (est)."""
+    cfg = free_cfg()
+    x0 = State(pos=np.zeros(3), q=quat_from_euler(0, 0, np.pi / 2),
+               nu=np.array([0.2, 0, 0, 0, 0, 0]))
+    log = simulate(cfg, idle(), 0.5, x0=x0, body_params=no_damping(cfg))
+    assert log.pos[-1, 1] == pytest.approx(0.1, rel=1e-6)
+    assert np.allclose(log.pos[-1, [0, 2]], 0.0, atol=1e-9)
