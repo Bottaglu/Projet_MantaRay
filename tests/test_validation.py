@@ -7,6 +7,19 @@ Chaque scénario est simulé une seule fois (fixture de module, processus parall
 Durée de l'étape 1 : constante de temps d'avance τ = (m + m_a,u)/(d_lin + 2·d_quad·u) ≈ 1,2 s
 (nominal, 1 Hz) mais ≈ 5 s au pire coin (traînée min, b = 3, 0,5 Hz, u ≈ 0,09 m/s) :
 T_CRUISE = 24 s ≈ 4,5 τ. Les moyennes sont prises sur des fenêtres d'un nombre entier de périodes.
+
+Ordres de grandeur (spec §7.2, §7.3). Amplitude du tangage parasite (§7.2, 24° → 16° de Bianchi) :
+déjà couverte par le calage de c_pitch (8° de demi-crête-à-crête à A = 20°, 1 Hz). Vitesse de
+lacet en virage (§7.3) : Bianchi 2023 §3.2 donne des vitesses de lacet moyennes (0,36 rad/s une
+aile immobile, 0,12 rad/s demi-amplitude, 0,32 rad/s ailes en opposition, f = 1 Hz, A_l = 20°) ;
+les trois tests `test_yaw_rate_magnitude_*` (nominal) les comparent à un facteur ×0,5…×2.
+Ils échouent (xfail strict) : le modèle donne ≈ 0,95 rad/s et ≈ 0,86 rad/s pour les deux premiers
+(×2,6 et ×7) et 0 rad/s pour le dernier (k_le = 0, aucune donnée : spec §5.7).
+
+Échecs attendus : chaque test xfail porte `raises=` la classe d'échec attendue
+(TumbleFailure ou CriterionFailure) ; la garde anti-culbute est évaluée avant les critères, donc
+un xfail « culbute » ne peut pas masquer un autre échec, et un échec d'un autre type, ou un
+critère qui échoue alors que seule la culbute était attendue (et inversement), fait échouer le test.
 """
 import os
 from concurrent.futures import ProcessPoolExecutor
@@ -49,7 +62,7 @@ MANEUVERS = {
 
 
 # --- Échecs connus (résultats du modèle, à arbitrer par Lucien : ne pas masquer) ---------------
-# Cause commune : rien ne s'oppose au moment de Munk (m_a,w − m_a,u)·u·w ≈ 3,2·u²·α (≈ 0,5 N·m/rad
+# Cause commune des échecs WHY_TUMBLE : rien ne s'oppose au moment de Munk (m_a,w − m_a,u)·u·w ≈ 3,2·u²·α (≈ 0,5 N·m/rad
 # à 0,4 m/s) en tangage, ni au moment (m_a,v − m_a,u)·u·v en lacet ; le seul rappel en tangage est
 # W·z_g ≈ 0,09 N·m/rad (z_g = 5 mm) et le modèle n'a pas de portance d'incidence (ailes = propulseurs
 # moyens, gouvernes = traînée ∝ sin θ). L'amortissement en q seul stabilise : ça passe au coin
@@ -70,6 +83,19 @@ MAX = ("b2_drag_max", "b3_drag_max")
 TUMBLE_MAX = 30 * DEG  # Bianchi 2023 fig. 11 : |tangage| ≤ 0,3 rad ≈ 17° en nage droite
 
 
+class TumbleFailure(AssertionError):
+    """Garde anti-culbute : |tangage| ≥ TUMBLE_MAX sur la fenêtre d'analyse."""
+
+
+class CriterionFailure(AssertionError):
+    """Critère qualitatif de la spec §7 non tenu (sans culbute)."""
+
+
+def check(cond, msg):
+    if not cond:
+        raise CriterionFailure(f"CRITERE: {msg}")
+
+
 def max_pitch(r, mask):
     return float(np.max(np.abs(r.euler[mask, 1])))
 
@@ -79,7 +105,8 @@ def assert_no_tumble(checks):
     sous TUMBLE_MAX sur sa fenêtre d'analyse : une ligne verte = critère tenu ET pas de culbute.
     Les manœuvres θ_m (tangage commandé) en sont exemptées ; leur croisière de départ est vérifiée."""
     bad = {lab: round(max_pitch(r, m) / DEG, 1) for lab, r, m in checks if max_pitch(r, m) >= TUMBLE_MAX}
-    assert not bad, f"culbute (|θ| max en °) : {bad}"
+    if bad:
+        raise TumbleFailure(f"TUMBLE: culbute (|θ| max en °) : {bad}")
 
 
 def cruise_check(res, start):
@@ -88,11 +115,13 @@ def cruise_check(res, start):
 
 
 def _params(names, xfails):
-    """Paramètres pytest ; xfails : {id: raison} → xfail strict (le cas doit échouer)."""
+    """Paramètres pytest ; xfails : {id: (classe d'échec, raison)} → xfail strict (le cas doit
+    échouer, avec exactement cette classe)."""
     out = []
     for n in names:
         key = n if isinstance(n, str) else "-".join(map(str, n))
-        marks = [pytest.mark.xfail(strict=True, reason=xfails[key])] if key in xfails else []
+        marks = ([pytest.mark.xfail(strict=True, raises=xfails[key][0], reason=xfails[key][1])]
+                 if key in xfails else [])
         out.append(pytest.param(*(n if isinstance(n, tuple) else (n,)), marks=marks, id=key))
     return out
 
@@ -147,56 +176,65 @@ def test_corner_k_x_balances_drag(case):
 
 
 # --- Critères spec §7 (lents) ----------------------------------------------------------------
+# Chaque test évalue d'abord la garde anti-culbute, puis les critères (CriterionFailure).
+
+def _T(reason):
+    return (TumbleFailure, reason)
+
+
+def _C(reason):
+    return (CriterionFailure, reason)
+
 
 @pytest.mark.slow
 @pytest.mark.parametrize("case", _params(CASES, {
-    "nominal": WHY_TUMBLE + " (A = 30°, 1 Hz : 62°)",
-    **{c: WHY_TUMBLE + " (A = 20° et 30°, 1 Hz : 35° et 72°)" for c in MIN}}))
+    "nominal": _T(WHY_TUMBLE + " (A = 30°, 1 Hz : 62°)"),
+    **{c: _T(WHY_TUMBLE + " (A = 20° et 30°, 1 Hz : 35° et 72°)") for c in MIN}}))
 def test_speed_increases_with_frequency_and_amplitude(results, case):
     r = results[case]
-    u_f = [u_mean(r[(20, f)]) for f in (0.5, 0.75, 1.0)]
-    u_A = [u_mean(r[(A, 1.0)]) for A in (10, 20, 30)]
-    assert u_f[0] < u_f[1] < u_f[2], u_f
-    assert u_A[0] < u_A[1] < u_A[2], u_A
-    assert 0.075 <= u_f[0] <= 0.225, u_f[0]
-    assert 0.2 <= u_f[2] <= 0.6, u_f[2]
     assert_no_tumble([(k, r[k], window(r[k], W_MEAN))
                       for k in ((20, 0.5), (20, 0.75), (20, 1.0), (10, 1.0), (30, 1.0))])
+    u_f = [u_mean(r[(20, f)]) for f in (0.5, 0.75, 1.0)]
+    u_A = [u_mean(r[(A, 1.0)]) for A in (10, 20, 30)]
+    check(u_f[0] < u_f[1] < u_f[2], f"u(f) non croissante : {u_f}")
+    check(u_A[0] < u_A[1] < u_A[2], f"u(A) non croissante : {u_A}")
+    check(0.075 <= u_f[0] <= 0.225, f"u(0,5 Hz) hors [0,075 ; 0,225] : {u_f[0]}")
+    check(0.2 <= u_f[2] <= 0.6, f"u(1 Hz) hors [0,2 ; 0,6] : {u_f[2]}")
 
 
 @pytest.mark.slow
 @pytest.mark.parametrize("case, f", _params(
     [(c, f) for c in CASES for f in (0.5, 0.75, 1.0)],
-    {f"{c}-1.0": WHY_TUMBLE + " (pic FFT à 0,125 Hz)" for c in MIN}))
+    {f"{c}-1.0": _T(WHY_TUMBLE + " (pic FFT à 0,125 Hz)") for c in MIN}))
 def test_pitch_oscillates_at_flapping_frequency(results, case, f):
     r = results[case][(20, f)]
-    assert abs(pitch_peak_frequency(r, W_FFT) - f) <= 0.05
     assert_no_tumble([((20, f), r, window(r, W_FFT))])
+    f_pk = pitch_peak_frequency(r, W_FFT)
+    check(abs(f_pk - f) <= 0.05, f"pic FFT du tangage à {f_pk} Hz au lieu de {f} Hz")
 
 
 @pytest.mark.slow
-@pytest.mark.parametrize("case", _params(CASES, {**{c: WHY_PITCH_AMP for c in ("nominal", *MAX)},
-                    **{c: WHY_PITCH_AMP_TUMBLE for c in MIN}}))
+@pytest.mark.parametrize("case", _params(CASES, {**{c: _C(WHY_PITCH_AMP) for c in ("nominal", *MAX)},
+                    **{c: _T(WHY_PITCH_AMP_TUMBLE) for c in MIN}}))
 def test_pitch_amplitude_decreases_with_frequency(results, case):
-    a05 = pitch_amplitude(results[case][(20, 0.5)], W_MEAN)
-    a1 = pitch_amplitude(results[case][(20, 1.0)], W_MEAN)
-    assert a1 < a05, (a05 / DEG, a1 / DEG)
     assert_no_tumble([(k, results[case][k], window(results[case][k], W_MEAN))
                       for k in ((20, 0.5), (20, 1.0))])
+    a05 = pitch_amplitude(results[case][(20, 0.5)], W_MEAN)
+    a1 = pitch_amplitude(results[case][(20, 1.0)], W_MEAN)
+    check(a1 < a05, f"amplitude de tangage (°) à 0,5 Hz = {a05 / DEG:.2f}, à 1 Hz = {a1 / DEG:.2f}")
 
 
 @pytest.mark.slow
 @pytest.mark.parametrize("case", _params(
-    CASES, {c: WHY_TUMBLE + " (croisière de départ A = 20°, 1 Hz : 35°)" for c in MIN}))
+    CASES, {c: _T(WHY_TUMBLE + " (croisière de départ A = 20°, 1 Hz : 35°)") for c in MIN}))
 def test_A_d_turns(results, case):
-    r = {k: mean_last(results[case][k], results[case][k].nu[:, 5], 2.0)
-         for k in ("A_d+10", "A_d+20", "A_d-20")}
-    # A_d < 0 : aile gauche plus forte → virage à droite, r > 0 (test_stronger_left_fin_turns_right)
-    assert r["A_d-20"] > 0 and r["A_d+20"] < 0, r
-    assert abs(r["A_d+20"]) > abs(r["A_d+10"]) > 0, r
     res = results[case]
     assert_no_tumble([cruise_check(res, CRUISE)]
                      + [(k, res[k], window(res[k], 2.0)) for k in ("A_d+10", "A_d+20", "A_d-20")])
+    r = {k: mean_last(res[k], res[k].nu[:, 5], 2.0) for k in ("A_d+10", "A_d+20", "A_d-20")}
+    # A_d < 0 : aile gauche plus forte → virage à droite, r > 0 (test_stronger_left_fin_turns_right)
+    check(r["A_d-20"] > 0 and r["A_d+20"] < 0, f"signe du lacet vs A_d : {r}")
+    check(abs(r["A_d+20"]) > abs(r["A_d+10"]) > 0, f"|r| non croissant avec |A_d| : {r}")
 
 
 def _offset(res, name, col, getter):
@@ -207,18 +245,19 @@ def _offset(res, name, col, getter):
 
 @pytest.mark.slow
 @pytest.mark.parametrize("case", _params(
-    CASES, {c: WHY_TUMBLE + " (croisière de départ et nage droite : 33–39°)" for c in MIN}))
+    CASES, {c: _T(WHY_TUMBLE + " (croisière de départ et nage droite : 33–39°)") for c in MIN}))
 def test_alpha_m_climbs_or_dives_weakly(results, case):
     res = results[case]
-    dz = {s: _offset(res, f"alpha_m{s}", 2, lambda r: r.pos) for s in "+-"}
-    assert dz["+"] * dz["-"] < 0, dz
-    for s in "+-":
-        rate_alpha = abs(_offset(res, f"alpha_m{s}", 1, lambda r: r.euler)) / T_MAN
-        rate_theta = abs(_offset(res, f"theta_m{s}", 1, lambda r: r.euler)) / T_MAN
-        assert rate_alpha < rate_theta, (s, rate_alpha, rate_theta)
     # fenêtre d'analyse : dernière période (offsets) ; θ_m± exemptés (tangage commandé)
     assert_no_tumble([cruise_check(res, CRUISE)]
                      + [(k, res[k], window(res[k], 1.0)) for k in ("base", "alpha_m+", "alpha_m-")])
+    dz = {s: _offset(res, f"alpha_m{s}", 2, lambda r: r.pos) for s in "+-"}
+    check(dz["+"] * dz["-"] < 0, f"α_m± ne font pas varier z en sens opposés : {dz}")
+    for s in "+-":
+        rate_alpha = abs(_offset(res, f"alpha_m{s}", 1, lambda r: r.euler)) / T_MAN
+        rate_theta = abs(_offset(res, f"theta_m{s}", 1, lambda r: r.euler)) / T_MAN
+        check(rate_alpha < rate_theta,
+              f"effet de α_m{s} sur le tangage (rad/s) {rate_alpha:.4f} ≥ celui de θ_m {rate_theta:.4f}")
 
 
 T4 = (("t4_A_d", 5), ("t4_alpha_d", 3), ("t4_theta_m", 4))
@@ -228,16 +267,45 @@ T4_WINDOWS = (1.0, T_MAN)  # 1re seconde après l'échelon (effet direct) et man
 @pytest.mark.slow
 @pytest.mark.parametrize("case, name, axis, win", _params(
     [(c, n, a, w) for c in CASES for n, a in T4 for w in T4_WINDOWS],
-    {**{f"{c}-{n}-{a}-{w}": WHY_TUMBLE + " (croisière A_m = 45°, 0,75 Hz : 73–90°)"
+    {**{f"{c}-{n}-{a}-{w}": _T(WHY_TUMBLE + " (croisière A_m = 45°, 0,75 Hz : 73–90°)")
         for c in ("nominal", *MIN) for n, a in T4 for w in T4_WINDOWS},
-     **{f"{c}-t4_alpha_d-3-{T_MAN}": WHY_ALPHA_D for c in MAX}}))
+     **{f"{c}-t4_alpha_d-3-{T_MAN}": _C(WHY_ALPHA_D) for c in MAX}}))
 def test_dominant_effects_table4(results, case, name, axis, win):
     """Parmi les vitesses angulaires (p, q, r), seules comparables entre elles (rad/s), RMS de
     ν − ν_base sur [0, win]. Les deux fenêtres sont rapportées ; aucune ne suffit seule."""
     res = results[case]
     m = res[name].t <= win + 1e-9
-    diff = res[name].nu[m, 3:] - res["t4_base"].nu[m, 3:]
-    rms = np.sqrt(np.mean(diff ** 2, axis=0))
-    assert int(np.argmax(rms)) + 3 == axis, rms
     names = ("t4_base", name) if name != "t4_theta_m" else ("t4_base",)
     assert_no_tumble([cruise_check(res, CRUISE_T4)] + [(k, res[k], m) for k in names])
+    diff = res[name].nu[m, 3:] - res["t4_base"].nu[m, 3:]
+    rms = np.sqrt(np.mean(diff ** 2, axis=0))
+    check(int(np.argmax(rms)) + 3 == axis, f"axe dominant {int(np.argmax(rms)) + 3} ≠ {axis}, rms = {rms}")
+
+
+# --- Ordre de grandeur du lacet en virage (spec §7.3), Bianchi 2023 §3.2, f = 1 Hz, nominal ----
+# Mapping Bianchi (A_l, A_r) -> (A_m, A_d) via éq. (7) : A1 = A_m − A_d/2, A2 = −(A_m + A_d/2),
+# aile 1 = gauche ; virage à droite = aile gauche plus forte (A_d < 0). Bianchi compte A_r < 0
+# pour des ailes en opposition, ce qui correspond à A1 = A2 chez Scudeletti (même signe).
+#   (20°, 0°)   -> A_m = 10°, A_d = −20° : 0,36 rad/s (aile droite immobile)
+#   (20°, 10°)  -> A_m = 15°, A_d = −10° : 0,12 rad/s (demi-amplitude)
+#   (20°, −20°) -> A_m = 0°,  A_d = −40° : 0,32 rad/s (ailes en opposition)
+YAW_BIANCHI = {"still": (10, -20, 0.36), "half": (15, -10, 0.12), "opposed": (0, -40, 0.32)}
+YAW_XFAIL = {
+    "still": "modèle ≈ 0,95 rad/s contre 0,36 (×2,6) : pas de calage du lacet (k_yz = 0,3·k_x, spec §5.7)",
+    "half": "modèle ≈ 0,86 rad/s contre 0,12 (×7) : Bianchi note un lacet non constant avec avance ; "
+            "le modèle quasi stationnaire n'en rend pas compte",
+    "opposed": "modèle 0 rad/s contre 0,32 : k_le = 0 (aucune donnée, spec §5.7), donc aucun couple "
+               "de lacet pour deux ailes en opposition",
+}
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("key", [pytest.param(
+    k, id=k, marks=pytest.mark.xfail(strict=True, raises=CriterionFailure, reason=YAW_XFAIL[k]))
+    for k in YAW_BIANCHI])
+def test_yaw_rate_magnitude_within_factor_2_of_bianchi(key):
+    A_m, A_d, ref = YAW_BIANCHI[key]
+    r = run(load_config(), Commands(A_m=A_m * DEG, A_d=A_d * DEG, f=1.0), 10.0)
+    assert_no_tumble([(key, r, window(r, 4.0))])
+    yaw = mean_last(r, r.nu[:, 5], 4.0)
+    check(0.5 * ref <= yaw <= 2.0 * ref, f"r moyen = {yaw:.3f} rad/s, Bianchi {ref} rad/s (×0,5…×2)")
