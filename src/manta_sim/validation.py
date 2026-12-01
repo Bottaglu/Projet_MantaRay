@@ -11,6 +11,9 @@ Calage (PROVISOIRE, à remplacer par les mesures au banc) :
 
 Plage de validation : coins b ∈ {2, 3} × traînée {min, max} (toutes les traînées du corps à
 leur borne d'incertitude), k_x recalé à chaque coin par la formule 1, plus le nominal (YAML).
+Décision 10C : coins x_ac ∈ {min, max} (lift.x_ac) et Z_ẇ ∈ {min, max} (body.added_mass.w), un
+paramètre à sa borne, les autres nominaux ; k_x recalé de même (il ne dépend que de b et de la
+traînée, donc égal au nominal ici).
 """
 from __future__ import annotations
 
@@ -35,7 +38,11 @@ K_YZ_RATIO = 0.3         # ESTIMATION sans donnée (spec §5.7)
 _AXES = ("u", "v", "w", "p", "q", "r")
 DRAG_KEYS = tuple(f"body.drag_{kind}.{a}" for kind in ("lin", "quad") for a in _AXES)
 
-CASES = ("nominal", "b2_drag_min", "b2_drag_max", "b3_drag_min", "b3_drag_max")
+CASES = ("nominal", "b2_drag_min", "b2_drag_max", "b3_drag_min", "b3_drag_max",
+         "xac_min", "xac_max", "zw_min", "zw_max")
+# Coins à un paramètre (décision 10C) : nom -> (clé YAML, borne 0 = min / 1 = max).
+SINGLE_CORNERS = {"xac_min": ("lift.x_ac", 0), "xac_max": ("lift.x_ac", 1),
+                  "zw_min": ("body.added_mass.w", 0), "zw_max": ("body.added_mass.w", 1)}
 
 
 def k_x_analytic(cfg: dict, A: float = A_REF, f: float = F_REF, u: float = U_REF) -> float:
@@ -49,12 +56,16 @@ def case_overrides(case: str) -> dict[str, float]:
     """Surcharges (SI) d'un cas de la plage. Le nominal n'en a aucune : il teste le YAML."""
     if case == "nominal":
         return {}
-    b_tag, drag_tag = case.split("_", 1)
-    b = {"b2": 2.0, "b3": 3.0}[b_tag]
-    side = {"drag_min": 0, "drag_max": 1}[drag_tag]
     bnd = bounds()
-    ov = {key: bnd[key][side] for key in DRAG_KEYS}
-    ov["propulsion.b"] = b
+    if case in SINGLE_CORNERS:
+        key, side = SINGLE_CORNERS[case]
+        ov = {key: bnd[key][side]}
+    else:
+        b_tag, drag_tag = case.split("_", 1)
+        b = {"b2": 2.0, "b3": 3.0}[b_tag]
+        side = {"drag_min": 0, "drag_max": 1}[drag_tag]
+        ov = {key: bnd[key][side] for key in DRAG_KEYS}
+        ov["propulsion.b"] = b
     k_x = k_x_analytic(load_config(overrides=ov))
     ov["propulsion.k_x"] = k_x
     ov["propulsion.k_yz"] = K_YZ_RATIO * k_x

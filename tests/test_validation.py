@@ -1,4 +1,5 @@
-"""Validation qualitative (spec §7) sur la plage de coefficients : 4 coins (b, traînée) + nominal.
+"""Validation qualitative (spec §7) sur la plage de coefficients : 4 coins (b, traînée), 4 coins à
+un paramètre (x_ac et Z_ẇ à leurs bornes, décision 10C) + nominal.
 
 Chaque scénario est simulé une seule fois (fixture de module, processus parallèles) :
 - étape 1, depuis le repos : nage droite (A, f) jusqu'au régime établi ;
@@ -28,9 +29,9 @@ import numpy as np
 import pytest
 
 from manta_sim.actuation import Commands
-from manta_sim.config import load_config
+from manta_sim.config import bounds, load_config
 from manta_sim.validation import (
-    CASES, DEG, K_YZ_RATIO, case_config, case_overrides, k_x_analytic, mean_last,
+    CASES, DEG, K_YZ_RATIO, SINGLE_CORNERS, case_config, case_overrides, k_x_analytic, mean_last,
     pitch_amplitude, pitch_peak_frequency, run, window,
 )
 
@@ -62,24 +63,30 @@ MANEUVERS = {
 
 
 # --- Échecs connus (résultats du modèle, à arbitrer par Lucien : ne pas masquer) ---------------
-# Cause commune des échecs WHY_TUMBLE : rien ne s'oppose au moment de Munk (m_a,w − m_a,u)·u·w ≈ 3,2·u²·α (≈ 0,5 N·m/rad
-# à 0,4 m/s) en tangage, ni au moment (m_a,v − m_a,u)·u·v en lacet ; le seul rappel en tangage est
-# W·z_g ≈ 0,09 N·m/rad (z_g = 5 mm) et le modèle n'a pas de portance d'incidence (ailes = propulseurs
-# moyens, gouvernes = traînée ∝ sin θ). L'amortissement en q seul stabilise : ça passe au coin
-# traînée max, ça diverge (oscillation lente ≈ 0,125 Hz qui croît) au coin traînée min et, au
-# nominal, dès A_m = 30° à 1 Hz.
-WHY_TUMBLE = ("culbute : |tangage| ≥ 30° dans la fenêtre d'analyse (oscillation lente ≈ 0,125 Hz "
-              "qui croît) ; mécanisme probable : moment de Munk ≈ 3,2·u² N·m/rad non compensé par "
-              "le rappel W·z_g ≈ 0,09 N·m/rad")
-WHY_PITCH_AMP = ("amplitude à 1 Hz ≥ amplitude à 0,5 Hz (nominal 7,8° vs 6,8°) ; mécanisme probable : "
-                 "c_pitch·A·ω² avec fréquence propre de tangage √(W·z_g/(I_yy+M_q)) ≈ 0,51 Hz, "
-                 "résonance amortie à 0,5 Hz, réponse ≈ c·A/(I_yy+M_q) indépendante de f au-dessus")
-WHY_PITCH_AMP_TUMBLE = WHY_PITCH_AMP + " ; ici en plus l'amplitude à 1 Hz (≈ 33°) vient de la culbute"
+# Depuis la portance corps + ailes (décision 10B, x_ac nominal = −0,057 m, devant le CdM) : plus aucune
+# culbute aux coins de traînée ni au nominal. Mécanisme probable (non démontré) : la portance
+# (Z_w ≈ −½ρ·S_ref·C_Lα·u ≈ −73 N·s/m à 0,4 m/s) fait suivre à la vitesse l'orientation du corps et
+# amortit w, donc la source du moment de Munk (m_a,w − m_a,u)·u·w ; son moment propre (x_ac < 0) est
+# déstabilisant mais plus faible. Culbutes restantes :
+# - coin Z_ẇ max (18,9 kg, plaque elliptique avec ailes) : moment de Munk ×5,8 (18,6 kg contre
+#   3,2 kg), oscillation lente à 0,125 Hz qui croît dès A = 20°, f = 0,75 Hz ;
+# - coin b2_drag_min, manœuvre A_d depuis A_m = 45°, 0,75 Hz (32,7° ; croisière sous 30°).
+WHY_TUMBLE_ZW = ("culbute au coin Z_ẇ max (18,9 kg) : |tangage| ≥ 30° (oscillation lente ≈ 0,125 Hz qui "
+                 "croît) ; mécanisme probable : moment de Munk (m_a,w − m_a,u)·u·w ×5,8 par rapport au "
+                 "nominal, non compensé par la portance (x_ac nominal −0,057 m, devant le CdM)")
+WHY_PITCH_AMP = ("amplitude à 1 Hz ≥ amplitude à 0,5 Hz (nominal 4,87° vs 4,50° ; traînée max 3,77° vs "
+                 "2,97–3,11° ; x_ac max 6,04° vs 5,32° ; Z_ẇ min 5,06° vs 4,51°) ; mécanisme probable "
+                 "(analyse antérieure à la portance, non refaite) : moment parasite c_pitch·A·ω² au-dessus "
+                 "de la fréquence propre de tangage, réponse ≈ c·A/(I_yy+M_q) indépendante de f")
 WHY_ALPHA_D = ("sur 4 s, r domine p ; sur la 1re seconde p domine (test fenêtre 1 s) : l'effet α_d → "
                "roulis existe, le résultat à 4 s reflète une dérive ; mécanisme probable : "
-               "l'inclinaison crée une dérive v amplifiée par le moment de Munk en lacet (aucun rappel)")
-MIN = ("b2_drag_min", "b3_drag_min")
+               "l'inclinaison crée une dérive v amplifiée par le moment de Munk en lacet (aucun rappel "
+               "en lacet ; la portance n'agit que dans le plan x-z)")
+WHY_T4_AD_DRAG_MIN = ("culbute pendant la manœuvre A_d = 20° depuis la croisière A_m = 45°, 0,75 Hz "
+                      "(traînée min, b = 2) : |θ| max 32,7° sur 4 s ; la croisière reste sous 30° et la "
+                      "1re seconde passe")
 MAX = ("b2_drag_max", "b3_drag_max")
+ZW = "zw_max"
 TUMBLE_MAX = 30 * DEG  # Bianchi 2023 fig. 11 : |tangage| ≤ 0,3 rad ≈ 17° en nage droite
 
 
@@ -172,7 +179,17 @@ def test_corner_k_x_balances_drag(case):
     thrust = 2 * cfg["propulsion.k_x"] * A ** 2 * w ** cfg["propulsion.b"]
     drag = cfg["body.drag_lin.u"] * u + cfg["body.drag_quad.u"] * u ** 2
     assert thrust == pytest.approx(drag)
-    assert case_overrides(case)["propulsion.b"] in (2.0, 3.0)
+    assert cfg["propulsion.b"] in (2.0, 3.0)
+
+
+@pytest.mark.parametrize("case, key, side", [(c, k, s) for c, (k, s) in SINGLE_CORNERS.items()])
+def test_single_corner_sets_one_parameter_to_its_bound(case, key, side):
+    """Coins de la décision 10C : un paramètre à sa borne, le reste nominal (k_x recalé = nominal)."""
+    ov = case_overrides(case)
+    assert ov[key] == bounds()[key][side]
+    assert set(ov) == {key, "propulsion.k_x", "propulsion.k_yz"}
+    nom = load_config()
+    assert ov["propulsion.k_x"] == pytest.approx(nom["propulsion.k_x"], rel=1e-3)
 
 
 # --- Critères spec §7 (lents) ----------------------------------------------------------------
@@ -188,8 +205,7 @@ def _C(reason):
 
 @pytest.mark.slow
 @pytest.mark.parametrize("case", _params(CASES, {
-    "nominal": _T(WHY_TUMBLE + " (A = 30°, 1 Hz : 62°)"),
-    **{c: _T(WHY_TUMBLE + " (A = 20° et 30°, 1 Hz : 35° et 72°)") for c in MIN}}))
+    ZW: _T(WHY_TUMBLE_ZW + " (A = 20°, 0,75 et 1 Hz : 32° et 46° ; A = 30°, 1 Hz : 90°)")}))
 def test_speed_increases_with_frequency_and_amplitude(results, case):
     r = results[case]
     assert_no_tumble([(k, r[k], window(r[k], W_MEAN))
@@ -205,7 +221,8 @@ def test_speed_increases_with_frequency_and_amplitude(results, case):
 @pytest.mark.slow
 @pytest.mark.parametrize("case, f", _params(
     [(c, f) for c in CASES for f in (0.5, 0.75, 1.0)],
-    {f"{c}-1.0": _T(WHY_TUMBLE + " (pic FFT à 0,125 Hz)") for c in MIN}))
+    {f"{ZW}-0.75": _T(WHY_TUMBLE_ZW + " (34°)"),
+     f"{ZW}-1.0": _T(WHY_TUMBLE_ZW + " (51°, pic FFT à 0,125 Hz)")}))
 def test_pitch_oscillates_at_flapping_frequency(results, case, f):
     r = results[case][(20, f)]
     assert_no_tumble([((20, f), r, window(r, W_FFT))])
@@ -214,8 +231,9 @@ def test_pitch_oscillates_at_flapping_frequency(results, case, f):
 
 
 @pytest.mark.slow
-@pytest.mark.parametrize("case", _params(CASES, {**{c: _C(WHY_PITCH_AMP) for c in ("nominal", *MAX)},
-                    **{c: _T(WHY_PITCH_AMP_TUMBLE) for c in MIN}}))
+@pytest.mark.parametrize("case", _params(CASES, {
+    **{c: _C(WHY_PITCH_AMP) for c in ("nominal", *MAX, "xac_max", "zw_min")},
+    ZW: _T(WHY_TUMBLE_ZW + " (A = 20°, 1 Hz : 46°)")}))
 def test_pitch_amplitude_decreases_with_frequency(results, case):
     assert_no_tumble([(k, results[case][k], window(results[case][k], W_MEAN))
                       for k in ((20, 0.5), (20, 1.0))])
@@ -226,7 +244,7 @@ def test_pitch_amplitude_decreases_with_frequency(results, case):
 
 @pytest.mark.slow
 @pytest.mark.parametrize("case", _params(
-    CASES, {c: _T(WHY_TUMBLE + " (croisière de départ A = 20°, 1 Hz : 35°)") for c in MIN}))
+    CASES, {ZW: _T(WHY_TUMBLE_ZW + " (croisière de départ A = 20°, 1 Hz : 48°)")}))
 def test_A_d_turns(results, case):
     res = results[case]
     assert_no_tumble([cruise_check(res, CRUISE)]
@@ -245,7 +263,7 @@ def _offset(res, name, col, getter):
 
 @pytest.mark.slow
 @pytest.mark.parametrize("case", _params(
-    CASES, {c: _T(WHY_TUMBLE + " (croisière de départ et nage droite : 33–39°)") for c in MIN}))
+    CASES, {ZW: _T(WHY_TUMBLE_ZW + " (croisière de départ et nage droite : 43–50°)")}))
 def test_alpha_m_climbs_or_dives_weakly(results, case):
     res = results[case]
     # fenêtre d'analyse : dernière période (offsets) ; θ_m± exemptés (tangage commandé)
@@ -267,9 +285,10 @@ T4_WINDOWS = (1.0, T_MAN)  # 1re seconde après l'échelon (effet direct) et man
 @pytest.mark.slow
 @pytest.mark.parametrize("case, name, axis, win", _params(
     [(c, n, a, w) for c in CASES for n, a in T4 for w in T4_WINDOWS],
-    {**{f"{c}-{n}-{a}-{w}": _T(WHY_TUMBLE + " (croisière A_m = 45°, 0,75 Hz : 73–90°)")
-        for c in ("nominal", *MIN) for n, a in T4 for w in T4_WINDOWS},
-     **{f"{c}-t4_alpha_d-3-{T_MAN}": _C(WHY_ALPHA_D) for c in MAX}}))
+    {**{f"{ZW}-{n}-{a}-{w}": _T(WHY_TUMBLE_ZW + " (croisière A_m = 45°, 0,75 Hz : 88–90°)")
+        for n, a in T4 for w in T4_WINDOWS},
+     **{f"{c}-t4_alpha_d-3-{T_MAN}": _C(WHY_ALPHA_D) for c in CASES if c != ZW},
+     f"b2_drag_min-t4_A_d-5-{T_MAN}": _T(WHY_T4_AD_DRAG_MIN)}))
 def test_dominant_effects_table4(results, case, name, axis, win):
     """Parmi les vitesses angulaires (p, q, r), seules comparables entre elles (rad/s), RMS de
     ν − ν_base sur [0, win]. Les deux fenêtres sont rapportées ; aucune ne suffit seule."""
