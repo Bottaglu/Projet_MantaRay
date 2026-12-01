@@ -9,10 +9,13 @@ Ordre d'un pas (t = k·dt) :
     chaque sous-instant RK4 (phase correspondante pour le moment parasite) ;
  4. rk4_step sur [pos_dot = R(q)·ν_lin, q_dot, ν_dot] ;
  5. renormalisation de q ;
- 6. échantillonnage des capteurs dont la période tombe sur t+dt.
+ 6. échantillonnage des capteurs dont la période tombe sur t+dt ;
+ 7. garde-fou d'attitude (sim.guard_tilt) : au premier dépassement en roulis ou tangage,
+    AttitudeGuardWarning + Log.guard ; si sim.guard_stop, arrêt et Log tronqué.
 Les capteurs sont aussi échantillonnés à t = 0, pour que le contrôleur ait une mesure initiale.
 """
 import copy
+import warnings
 from dataclasses import dataclass, field
 from typing import Callable, Protocol
 
@@ -24,6 +27,10 @@ from manta_sim.frames import quat_derivative, quat_normalize, quat_to_euler, qua
 from manta_sim.lift import body_lift
 from manta_sim.propulsion import hydro_wrench, laws_from_config, pitch_disturbance
 from manta_sim.sensors import Imu, PressureSensor, SensorReadings
+
+
+class AttitudeGuardWarning(UserWarning):
+    """|roulis| ou |tangage| a dépassé sim.guard_tilt : hors du domaine de validité du modèle."""
 
 
 @dataclass
@@ -72,7 +79,8 @@ class Log:
     actives sur le pas k (la dernière ligne répète l'avant-dernière). `sensors` : une entrée par
     instant d'échantillonnage d'au moins un capteur (copie des dernières mesures, champ t = instant).
     `q` : quaternion (après renormalisation). `fins` : état effectif des ailerons après
-    apply_servo_limits, [A1, A2, α_u1, α_u2, θ1, θ2] (la dernière ligne répète l'avant-dernière)."""
+    apply_servo_limits, [A1, A2, α_u1, α_u2, θ1, θ2] (la dernière ligne répète l'avant-dernière).
+    `guard` : (t, roulis, tangage) au premier dépassement de sim.guard_tilt, None sinon."""
     t: np.ndarray
     pos: np.ndarray
     euler: np.ndarray
@@ -81,6 +89,7 @@ class Log:
     sensors: list = field(default_factory=list)
     q: np.ndarray | None = None
     fins: np.ndarray | None = None
+    guard: tuple[float, float, float] | None = None
 
 
 def _steps_per_period(rate_hz: float, dt: float, name: str) -> int:
@@ -153,7 +162,29 @@ def simulate(cfg: dict, controller: Controller, t_end: float, x0: State | None =
     sample(0, tau_fun(apply_servo_limits(fin_setpoints(cmd), 0.0, cfg), 0.0, 0.0, 0.0, 0.0),
            0.0)
 
-    for k in range(n_steps):
+    tilt_max = cfg["sim.guard_tilt"]
+    guard = None
+
+    def check_guard(k):
+        """Vrai s'il faut arrêter (premier dépassement et sim.guard_stop)."""
+        nonlocal guard
+        if guard is not None:
+            return False
+        roll, pitch, _ = quat_to_euler(x[3:7])
+        if max(abs(roll), abs(pitch)) < tilt_max:
+            return False
+        guard = (k * dt, float(roll), float(pitch))
+        warnings.warn(AttitudeGuardWarning(
+            f"t = {k * dt:.3f} s : roulis {np.degrees(roll):.1f}°, tangage {np.degrees(pitch):.1f}° "
+            f"(seuil {np.degrees(tilt_max):.0f}°) : hors du domaine de validité du modèle"),
+            stacklevel=2)
+        return bool(cfg["sim.guard_stop"])
+
+    n_last = n_steps
+    stop = check_guard(0)
+    if stop:
+        n_last = 0
+    for k in range(n_steps if not stop else 0):
         t = k * dt
         X[k] = x
         if k % n_ctrl == 0:
@@ -169,9 +200,15 @@ def simulate(cfg: dict, controller: Controller, t_end: float, x0: State | None =
         x = rk4_step(deriv_factory(tau_at), t, x, dt)
         x[3:7] = quat_normalize(x[3:7])
         sample(k + 1, tau_at, t)
-    X[n_steps] = x
-    cmds[n_steps] = cmds[max(n_steps - 1, 0)]
-    fins[n_steps] = fins[max(n_steps - 1, 0)]
+        if check_guard(k + 1):
+            n_last = k + 1
+            break
+    X[n_last] = x
+    cmds[n_last] = cmds[max(n_last - 1, 0)]
+    fins[n_last] = fins[max(n_last - 1, 0)]
+    sl = slice(0, n_last + 1)
+    X, t_arr, cmds, fins = X[sl], t_arr[sl], cmds[sl], fins[sl]
 
     return Log(t=t_arr, pos=X[:, 0:3], euler=np.array([quat_to_euler(q) for q in X[:, 3:7]]),
-               nu=X[:, 7:13], commands=cmds, sensors=sensors_log, q=X[:, 3:7].copy(), fins=fins)
+               nu=X[:, 7:13], commands=cmds, sensors=sensors_log, q=X[:, 3:7].copy(), fins=fins,
+               guard=guard)

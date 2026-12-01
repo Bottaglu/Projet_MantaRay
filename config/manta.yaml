@@ -24,6 +24,21 @@ sim:
     unite: "s"
     incertitude: [0.0001, 0.01]
     source: "Spec §6 (pas d'intégration)"
+  # Garde-fou d'attitude (domaine de validité) : au premier instant où |roulis| ou |tangage| ≥ guard_tilt,
+  # simulate() émet un AttitudeGuardWarning et note (t, roulis, tangage) dans Log.guard. Au-delà, le
+  # modèle quasi stationnaire (forces moyennes, portance linéarisée) n'est plus validé. Le lacet n'est
+  # pas borné (cap libre).
+  guard_tilt:
+    valeur: 30
+    unite: "deg"
+    incertitude: [17, 45]
+    source: "Bianchi 2023 fig. 11 (|tangage| ≤ 0,3 rad ≈ 17° en nage droite) + marge ; même seuil que TUMBLE_MAX des tests de validation"
+  # 0 = avertir et continuer ; 1 = avertir et arrêter la simulation (Log tronqué à l'instant fautif).
+  guard_stop:
+    valeur: 0
+    unite: "-"
+    incertitude: [0, 1]
+    source: "Choix d'usage (option A, décision Lucien 2026-12-01)"
 
 body:
   mass:

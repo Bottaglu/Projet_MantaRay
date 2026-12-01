@@ -5,7 +5,7 @@ from manta_sim.actuation import Commands
 from manta_sim.body import body_params_from_config, kinetic_energy
 from manta_sim.config import load_config
 from manta_sim.frames import quat_from_euler
-from manta_sim.sim import Log, OpenLoop, State, rk4_step, simulate
+from manta_sim.sim import AttitudeGuardWarning, Log, OpenLoop, State, rk4_step, simulate
 
 ZERO = Commands()
 
@@ -197,3 +197,40 @@ def test_controller_gets_a_copy_of_measurements():
     assert len({id(m) for m, _, _ in seen}) == len(seen)  # un objet distinct par appel
     for m, t_at_call, p_at_call in seen:
         assert m.t == t_at_call and m.pressure == p_at_call  # inchangé après coup
+
+
+# --- Garde-fou d'attitude (domaine de validité, option A) ---------------------------------------
+
+def tilted(pitch_deg=0.0, roll_deg=0.0):
+    return State(pos=np.zeros(3), q=quat_from_euler(np.radians(roll_deg), np.radians(pitch_deg), 0),
+                 nu=np.zeros(6))
+
+
+def test_guard_silent_in_nominal_run(recwarn):
+    log = simulate(load_config(), OpenLoop(lambda t: Commands(A_m=np.radians(20), f=1.0)), 3.0)
+    assert log.guard is None
+    assert not [w for w in recwarn if issubclass(w.category, AttitudeGuardWarning)]
+
+
+@pytest.mark.parametrize("pitch, roll", [(40, 0), (0, -40)])
+def test_guard_warns_once_beyond_threshold(pitch, roll):
+    with pytest.warns(AttitudeGuardWarning) as rec:
+        log = simulate(load_config(), idle(), 0.5, x0=tilted(pitch, roll))
+    assert len([w for w in rec if issubclass(w.category, AttitudeGuardWarning)]) == 1
+    t, r, p = log.guard
+    assert t == 0.0 and abs(np.degrees(p) - pitch) < 1e-6 and abs(np.degrees(r) - roll) < 1e-6
+    assert len(log.t) == 501  # mode avertissement : la simulation continue
+
+
+def test_guard_stop_truncates_log():
+    cfg = load_config(overrides={"sim.guard_stop": 1})
+    with pytest.warns(AttitudeGuardWarning):
+        log = simulate(cfg, idle(), 0.5, x0=tilted(40))
+    assert log.guard[0] == 0.0 and len(log.t) == 1
+    assert log.pos.shape == (1, 3) and log.commands.shape == (1, 7) and log.fins.shape == (1, 6)
+
+
+def test_guard_threshold_from_config():
+    cfg = load_config(overrides={"sim.guard_tilt": np.radians(50)})
+    log = simulate(cfg, idle(), 0.2, x0=tilted(40))
+    assert log.guard is None
