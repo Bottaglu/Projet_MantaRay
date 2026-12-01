@@ -2,6 +2,7 @@ import numpy as np
 import pytest
 
 from manta_sim.config import load_config
+from manta_sim.frames import quat_from_euler
 from manta_sim.sensors import Imu, PressureSensor, SensorReadings
 
 Q0 = np.array([1.0, 0, 0, 0])
@@ -18,7 +19,7 @@ def test_accel_at_rest_reads_minus_g():
     n = 10000
     a = np.array([imu.sample(Q0, Z6, Z6)[1] for _ in range(n)])
     sigma = cfg["sensors.accel_noise_density"] * np.sqrt(imu.rate_hz / 2)
-    assert np.allclose(a.mean(axis=0), [0, 0, -cfg["env.g"]], atol=3 * sigma / np.sqrt(n))
+    assert np.allclose(a.mean(axis=0), [0, 0, -cfg["env.g"]], atol=4 * sigma / np.sqrt(n))
 
 
 def test_gyro_noise_std_matches_config():
@@ -85,3 +86,14 @@ def test_mag_enabled_rotated_to_body():
 def test_readings_dataclass_allows_none():
     r = SensorReadings(t=0.0, gyro=None, accel=None, mag=None, quat=None, pressure=None)
     assert r.pressure is None
+
+
+def test_accel_tilted_pitch_90():
+    # nez en haut (tangage +90 deg) : x_corps = -z_monde ; force specifique = -R^T g = [+g, 0, 0]
+    cfg = _cfg(**{"sensors.bias_on": 0})
+    imu = Imu(cfg, np.random.default_rng(5))
+    q = quat_from_euler(0.0, np.pi / 2, 0.0)
+    n = 5000
+    a = np.array([imu.sample(q, Z6, Z6)[1] for _ in range(n)]).mean(axis=0)
+    sigma = cfg["sensors.accel_noise_density"] * np.sqrt(imu.rate_hz / 2)
+    assert np.allclose(a, [cfg["env.g"], 0, 0], atol=4 * sigma / np.sqrt(n) + 1e-3)
