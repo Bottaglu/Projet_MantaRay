@@ -1,7 +1,6 @@
-# Simulateur MANTA — rapport de fonctionnement (V1)
+# Simulateur MANTA — documentation technique (V1)
 
-> État au 2026-12-01, branche `simulateur-v1`. Spécification complète :
-> `docs/superpowers/specs/2026-12-01-simulateur-manta-design.md` (décisions numérotées citées ici).
+> État au 2026-12-01 (V1).
 
 ---
 
@@ -21,7 +20,7 @@ le futur code embarqué (estimation, régulation) avant les essais.
   empiriques moyennées sur un battement (**quasi stationnaire**). Les coefficients sont **provisoires**,
   calés sur les essais publiés de Bianchi 2023 (§3.2), à recaler sur nos mesures.
 - **Pas de régulateur dedans** : le simulateur ne stabilise rien lui-même. Tout asservissement relève du
-  futur régulateur (décision de Lucien).
+  futur régulateur.
 
 ---
 
@@ -163,13 +162,13 @@ chaque aile produit, en moyenne sur un battement,
 - un couple de bord d'attaque `f_le = k_le·A^a·ω^b` (k_le = 0 faute de données).
 
 Les lois sont des `PowerLaw` **interchangeables** : on pourra les remplacer par une table mesurée sans
-toucher au reste. a = b = 2 (spec §5.4). Les moments sont recalculés par `r × F` au point d'application
-de chaque aile (décision 8 : l'article est incohérent entre ses éq. 4 et 6) ; la force latérale est
-appliquée au CdM (décision 8, 2e point).
+toucher au reste. a = b = 2 au départ. Les moments sont recalculés par `r × F` au point d'application
+de chaque aile (l'article est incohérent entre ses éq. 4 et 6) ; la force latérale est
+appliquée au CdM.
 
 **Gouvernes caudales** : plaques planes. Force normale `N = c_d·V|V|·sin α_eff`, où l'incidence effective
 α_eff combine l'angle θ du servo **et** l'écoulement local (vitesse du robot + rotation) au point de
-poussée de la gouverne (décision 10A). C'est ce terme d'incidence qui en fait un **empennage
+poussée de la gouverne. C'est ce terme d'incidence qui en fait un **empennage
 stabilisateur** : sans lui, le robot culbutait.
 
 **Tangage parasite** (`pitch_disturbance`) : moment sinusoïdal à la fréquence de battement,
@@ -309,10 +308,10 @@ Régulateur ──Commands──► actuation.fin_setpoints ─► apply_servo_l
 2. **`body.body_accel`** : 6 lignes, l'équation de Fossen telle quelle.
 3. **`propulsion.paper_wrench`** : boucle sur les deux ailes (poussée, force latérale/verticale,
    moments `r × F`), puis sur les deux gouvernes (vitesse locale, incidence effective, force normale).
-4. **`config/manta.yaml`** : chaque estimation y est justifiée par son calcul, c'est la pièce à montrer
-   pour défendre les ordres de grandeur.
+4. **`config/manta.yaml`** : chaque estimation y est justifiée par son calcul, c'est la référence
+   pour justifier les ordres de grandeur.
 
-### Choix de conception à savoir défendre
+### Choix de conception
 
 - **Forces moyennes plutôt que modèle d'aile souple** : la déformation passive de l'aile est inconnue
   tant qu'elle n'est pas fabriquée ; une loi `k·A^a·ω^b` à 3 coefficients s'identifie avec quelques

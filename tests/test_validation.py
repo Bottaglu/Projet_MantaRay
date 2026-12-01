@@ -1,5 +1,5 @@
-"""Validation qualitative (spec §7) sur la plage de coefficients : 4 coins (b, traînée), 4 coins à
-un paramètre (x_ac et Z_ẇ à leurs bornes, décision 10C) + nominal.
+"""Validation qualitative (docs/simulateur.md §5) sur la plage de coefficients : 4 coins (b, traînée), 4 coins à
+un paramètre (x_ac et Z_ẇ à leurs bornes) + nominal.
 
 Chaque scénario est simulé une seule fois (fixture de module, processus parallèles) :
 - étape 1, depuis le repos : nage droite (A, f) jusqu'au régime établi ;
@@ -9,15 +9,15 @@ Durée de l'étape 1 : constante de temps d'avance τ = (m + m_a,u)/(d_lin + 2·
 (nominal, 1 Hz) mais ≈ 5 s au pire coin (traînée min, b = 3, 0,5 Hz, u ≈ 0,09 m/s) :
 T_CRUISE = 24 s ≈ 4,5 τ. Les moyennes sont prises sur des fenêtres d'un nombre entier de périodes.
 
-Ordres de grandeur (spec §7.2, §7.3). Amplitude du tangage parasite (§7.2, 24° → 16° de Bianchi) :
+Ordres de grandeur. Amplitude du tangage parasite (24° → 16° de Bianchi) :
 déjà couverte par le calage de c_pitch (8° de demi-crête-à-crête à A = 20°, 1 Hz, 12 s simulées ;
 sur les 24 s de croisière du nominal : 7,93°). Vitesse de
 lacet en virage (§7.3) : Bianchi 2023 §3.2 donne des vitesses de lacet moyennes (0,36 rad/s une
 aile immobile, 0,12 rad/s demi-amplitude, 0,32 rad/s ailes en opposition, f = 1 Hz, A_l = 20°) ;
 les trois tests `test_yaw_rate_magnitude_*` (nominal) les comparent à un facteur ×0,5…×2.
-« still » est calé (drag_quad.r, Tasks 11–12) et passe. « half » et « opposed » restent des contrôles
+« still » est calé (drag_quad.r) et passe. « half » et « opposed » restent des contrôles
 indépendants du calage et échouent (xfail strict) : le modèle donne ≈ 0,32 rad/s pour « half »
-(×2,65) et 0 rad/s pour « opposed » (k_le = 0, aucune donnée : spec §5.7).
+(×2,65) et 0 rad/s pour « opposed » (k_le = 0, aucune donnée).
 
 Échecs attendus : chaque test xfail porte `raises=` la classe d'échec attendue
 (TumbleFailure ou CriterionFailure) ; la garde anti-culbute est évaluée avant les critères, donc
@@ -64,18 +64,18 @@ MANEUVERS = {
 }
 
 
-# --- Échecs connus (résultats du modèle, à arbitrer par Lucien : ne pas masquer) ---------------
-# Portance corps + ailes (décision 10B et précisions : centre de surface, x_ac nominal −0,009 m ;
+# --- Échecs connus (résultats du modèle, limites connues : ne pas masquer) ---------------
+# Portance corps + ailes (centre de surface, x_ac nominal −0,009 m ;
 # α = atan(w/u) ; C_L = C_Lα·sin α·cos α) : plus aucune culbute en nage droite, sur les 9 cas, y
 # compris au coin Z_ẇ max. Mécanisme probable (non démontré) : la portance
 # (Z_w ≈ −½ρ·S_ref·C_Lα·u ≈ −73 N·s/m à 0,4 m/s) fait suivre à la vitesse l'orientation du corps
 # et amortit w, donc la source du moment de Munk (m_a,w − m_a,u)·u·w.
-# Depuis le recalage de c_pitch et du lacet (Task 11) la culbute du coin Z_ẇ max (manœuvre A_d depuis
+# Depuis le recalage de c_pitch et du lacet la culbute du coin Z_ẇ max (manœuvre A_d depuis
 # A_m = 45°, 0,75 Hz, 33,3° auparavant) a disparu : plus aucune culbute sur les 9 cas.
-WHY_PITCH_AMP = ("amplitude à 1 Hz ≥ amplitude à 0,5 Hz (Task 12 : nominal 7,94° vs 6,99° ; b2 traînée min "
+WHY_PITCH_AMP = ("amplitude à 1 Hz ≥ amplitude à 0,5 Hz (nominal 7,94° vs 6,99° ; b2 traînée min "
                  "10,50° vs 10,15° ; b2 traînée max 5,64° vs 4,48° ; b3 traînée max 5,64° vs 4,65° ; x_ac min "
                  "6,84° vs 6,21° ; x_ac max 5,24° vs 5,05° ; Z_ẇ min 7,72° vs 6,84° ; Z_ẇ max 7,27° vs "
-                 "6,89°) ; c_pitch recalé avec portance et incidence caudale (Tasks 11–12) : le verdict est "
+                 "6,89°) ; c_pitch recalé avec portance et incidence caudale : le verdict est "
                  "inchangé ; mécanisme "
                  "probable (analyse antérieure à la portance, non refaite) : moment parasite c_pitch·A·ω² "
                  "au-dessus de la fréquence propre de tangage, réponse ≈ c·A/(I_yy+M_q) indépendante de f")
@@ -91,7 +91,7 @@ class TumbleFailure(AssertionError):
 
 
 class CriterionFailure(AssertionError):
-    """Critère qualitatif de la spec §7 non tenu (sans culbute)."""
+    """Critère qualitatif de validation non tenu (sans culbute)."""
 
 
 def check(cond, msg):
@@ -180,7 +180,7 @@ def test_corner_k_x_balances_drag(case):
 
 @pytest.mark.parametrize("case, key, side", [(c, k, s) for c, (k, s) in SINGLE_CORNERS.items()])
 def test_single_corner_sets_one_parameter_to_its_bound(case, key, side):
-    """Coins de la décision 10C : un paramètre à sa borne, le reste nominal (k_x recalé = nominal)."""
+    """Coins à un paramètre : un paramètre à sa borne, le reste nominal (k_x recalé = nominal)."""
     ov = case_overrides(case)
     assert ov[key] == bounds()[key][side]
     assert set(ov) == {key, "propulsion.k_x", "propulsion.k_yz"}
@@ -188,7 +188,7 @@ def test_single_corner_sets_one_parameter_to_its_bound(case, key, side):
     assert ov["propulsion.k_x"] == pytest.approx(nom["propulsion.k_x"], rel=1e-3)
 
 
-# --- Critères spec §7 (lents) ----------------------------------------------------------------
+# --- Critères de validation (lents) ----------------------------------------------------------------
 # Chaque test évalue d'abord la garde anti-culbute, puis les critères (CriterionFailure).
 
 def _T(reason):
@@ -292,12 +292,12 @@ def test_dominant_effects_table4(results, case, name, axis, win):
     check(int(np.argmax(rms)) + 3 == axis, f"axe dominant {int(np.argmax(rms)) + 3} ≠ {axis}, rms = {rms}")
 
 
-# --- Ordre de grandeur du lacet en virage (spec §7.3), Bianchi 2023 §3.2, f = 1 Hz, nominal ----
+# --- Ordre de grandeur du lacet en virage, Bianchi 2023 §3.2, f = 1 Hz, nominal ----
 # Mapping Bianchi (A_l, A_r) -> (A_m, A_d) : voir manta_sim.validation.YAW_BIANCHI.
 YAW_XFAIL = {
     "half": "modèle ≈ 0,32 rad/s contre 0,12 (×2,65) : Bianchi note un lacet non constant avec avance ; "
             "le modèle quasi stationnaire n'en rend pas compte (non utilisé pour le calage)",
-    "opposed": "modèle 0 rad/s contre 0,32 : k_le = 0 (aucune donnée, spec §5.7), donc aucun couple "
+    "opposed": "modèle 0 rad/s contre 0,32 : k_le = 0 (aucune donnée), donc aucun couple "
                "de lacet pour deux ailes en opposition",
 }
 
@@ -319,7 +319,7 @@ def test_yaw_rate_magnitude_within_factor_2_of_bianchi(key):
 def test_yaw_damping_calibrated_on_bianchi_still():
     """Calage de drag_quad.r (YAML, drag_lin.r = 0,5·drag_quad.r lié) : cas « still », r simulé à
     ±10 % de 0,36 rad/s, avec drag_quad.r DANS la plage physique [0,10 ; 0,30] kg.m2 (théorie des
-    tranches, YAML). Règle (précisions 2 de la décision 10) : si le calage sortait de la plage, la
+    tranches, YAML). Règle : si le calage sortait de la plage, la
     valeur serait bornée et ce test deviendrait un xfail strict (CriterionFailure) chiffré."""
     cfg = load_config()
     lo, hi = YAW_R_PHYS

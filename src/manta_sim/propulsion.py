@@ -9,7 +9,7 @@ Le calcul est fait dans ce repère puis converti en FRD par `paper_to_body`.
 
 Forces (reproduisent exactement (1)–(3) une fois sommées) :
 - aile i : (f_x(|A_i|), ±f_yz(|A_i|) cos α_ui, ±f_yz(|A_i|) sin α_ui), + pour i = 1 ;
-- gouverne i : force normale à la plaque (décision 10A, incidence effective),
+- gouverne i : force normale à la plaque (incidence effective),
   N_i = c_d·V_i|V_i|·sin α_eff,i, portée par
   n̂1 = (−sin θ1, 0, −cos θ1), n̂2 = (−sin θ2, 0, +cos θ2).
   Si ν = (u, 0, 0, 0, 0, 0) : V_i = u, α_eff,i = θ_i, d'où K_d = c_d·u|u| et
@@ -37,9 +37,9 @@ Incidence effective des gouvernes (dérivation, repère de l'article FLU) :
   queue qui descend (incidence corps > 0, ou q > 0 FRD) ⇒ w_i < 0 ⇒ force vers le
   haut sur les deux gouvernes ⇒ moment piqueur (M_y FRD < 0) : rappel et amortissement.
 
-Moments = Σ r_i × F_i (décision de Lucien, option A), avec :
+Moments = Σ r_i × F_i (recalculés, l'article étant incohérent entre ses éq. 4 et 6), avec :
 - aile i : F_x, F_z appliquées en (b_p, ±a_p, 0) ; F_y appliquée AU CdM (pas de
-  moment : hypothèse implicite de l'article, choix de Lucien). Bras y = a_p imposé
+  moment : hypothèse implicite de l'article). Bras y = a_p imposé
   par (4), bras x = b_p imposé par (5) ;
 - gouverne i : charnière en (−b_c, ±a_c, 0), centre de poussée à l_c le long de la
   corde, qui tourne avec θ_i (corde ⟂ n̂, vers l'arrière) :

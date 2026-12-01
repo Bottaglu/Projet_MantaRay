@@ -4,8 +4,8 @@ Ordre d'un pas (t = k·dt) :
  1. si t tombe sur une période du contrôleur : commandes = controller.update(t, dernières mesures) ;
  2. fin_setpoints + apply_servo_limits ; phase par Oscillator (f, ω = 2πf) ;
  3. τ(t, ν) = hydro_wrench (état des ailerons figé sur le pas, ν de l'étage RK4 : les
-    gouvernes dépendent de l'état, décision 10A) + body_lift(ν) (portance corps + ailes,
-    décision 10B, elle aussi fonction de ν) + moment de tangage parasite, tous évalués à
+    gouvernes dépendent de l'état) + body_lift(ν) (portance corps + ailes,
+    elle aussi fonction de ν) + moment de tangage parasite, tous évalués à
     chaque sous-instant RK4 (phase correspondante pour le moment parasite) ;
  4. rk4_step sur [pos_dot = R(q)·ν_lin, q_dot, ν_dot] ;
  5. renormalisation de q ;

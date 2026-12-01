@@ -4,3 +4,14 @@ Code_Polimi/
 __pycache__/
 *.egg-info/
 .pytest_cache/
+
+# Documents de travail internes et sources tierces (non publiés)
+CLAUDE.md
+.claude/
+docs/superpowers/
+docs/README.md
+docs/bianchi2023_cownose_robot.md
+docs/claudio2021_thesis_articulated.md
+docs/maffi2022_thesis_testing.md
+docs/scudeletti2026_maui_control.md
+docs/tealdi2021_thesis_flexible_fins.md

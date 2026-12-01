@@ -1,4 +1,4 @@
-"""Calage provisoire (Bianchi 2023 §3.2) et scénarios de validation qualitative (spec §7).
+"""Calage provisoire (Bianchi 2023 §3.2) et scénarios de validation qualitative (docs/simulateur.md §5).
 
 Partagé par scripts/calibrate.py, scripts/run_scenario.py et tests/test_validation.py.
 
@@ -10,11 +10,11 @@ Calage (PROVISOIRE, à remplacer par les mesures au banc) :
 3. drag_quad.r par dichotomie, drag_lin.r = 0,5·drag_quad.r lié (après c_pitch, qui l'influence à peine) : vitesse de lacet moyenne
    du cas Bianchi « still » (aile gauche 20°, droite immobile, 1 Hz) égale à 0,36 rad/s.
    Recalé au nominal seulement : aux coins, drag_quad.r est lui-même un paramètre à sa borne.
-4. k_yz = 0,3·k_x et k_le = 0 : aucune donnée (spec §5.7), choix par défaut du propriétaire.
+4. k_yz = 0,3·k_x et k_le = 0 : aucune donnée (aucune mesure), choix par défaut.
 
 Plage de validation : coins b ∈ {2, 3} × traînée {min, max} (toutes les traînées du corps à
 leur borne d'incertitude), k_x recalé à chaque coin par la formule 1, plus le nominal (YAML).
-Décision 10C : coins x_ac ∈ {min, max} (lift.x_ac) et Z_ẇ ∈ {min, max} (body.added_mass.w), un
+Coins à un paramètre : x_ac ∈ {min, max} (lift.x_ac) et Z_ẇ ∈ {min, max} (body.added_mass.w), un
 paramètre à sa borne, les autres nominaux ; k_x recalé de même (il ne dépend que de b et de la
 traînée, donc égal au nominal ici).
 """
@@ -42,7 +42,7 @@ F_REF = 1.0
 U_REF = 0.4
 PITCH_AMP_REF = 8 * DEG  # demi-crête-à-crête ; « 16° » de Bianchi = crête-à-crête (fig. 11)
 YAW_REF = 0.36           # rad/s, Bianchi 2023 §3.2 : aile gauche 20°, droite immobile, 1 Hz
-K_YZ_RATIO = 0.3         # ESTIMATION sans donnée (spec §5.7)
+K_YZ_RATIO = 0.3         # ESTIMATION sans donnée
 R_REF = 0.5              # rad/s : drag_lin.r = drag_quad.r·R_REF (même convention que p et q, YAML)
 YAW_R_PHYS = (0.10, 0.30)  # kg.m2, plage physique de drag_quad.r (théorie des tranches, YAML)
 
@@ -51,7 +51,7 @@ DRAG_KEYS = tuple(f"body.drag_{kind}.{a}" for kind in ("lin", "quad") for a in _
 
 CASES = ("nominal", "b2_drag_min", "b2_drag_max", "b3_drag_min", "b3_drag_max",
          "xac_min", "xac_max", "zw_min", "zw_max")
-# Coins à un paramètre (décision 10C) : nom -> (clé YAML, borne 0 = min / 1 = max).
+# Coins à un paramètre  : nom -> (clé YAML, borne 0 = min / 1 = max).
 SINGLE_CORNERS = {"xac_min": ("lift.x_ac", 0), "xac_max": ("lift.x_ac", 1),
                   "zw_min": ("body.added_mass.w", 0), "zw_max": ("body.added_mass.w", 1)}
 
@@ -169,7 +169,7 @@ def calibrate_yaw_damping(cfg: dict, target: float = YAW_REF, lo: float = 0.0, h
                           iters: int = 14) -> float:
     """Dichotomie sur body.drag_quad.r (body.drag_lin.r = R_REF·drag_quad.r lié) : lacet moyen du
     cas « still » = target (0,36 rad/s). |r| supposé décroissant avec l'amortissement. `cfg` = configuration de base (non modifiée)."""
-    def rate(k):  # drag_lin.r suit drag_quad.r (précisions 2 de la décision 10)
+    def rate(k):  # drag_lin.r suit drag_quad.r (lien fixé dans la config)
         return abs(yaw_rate({**cfg, "body.drag_quad.r": k, "body.drag_lin.r": R_REF * k}))
 
     if rate(lo) < target or rate(hi) > target:

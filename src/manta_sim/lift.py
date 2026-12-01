@@ -1,4 +1,4 @@
-"""Portance corps + ailes dans le plan x-z (spec décision 10B et ses précisions), quasi stationnaire.
+"""Portance corps + ailes dans le plan x-z , quasi stationnaire.
 
 Torseur en FRD au centre de masse :
 - point d'application r_ac = [−x_ac, 0, 0], x_ac = position du CENTRE DE SURFACE de la forme en

@@ -2,7 +2,7 @@
 
 Affiche les valeurs calées et le bloc YAML à reporter dans config/manta.yaml.
 Ordre : c_pitch d'abord (le lacet en dépend à peine), puis drag_quad.r avec c_pitch calé.
-c_pitch est calé AVEC la portance et l'incidence caudale (Tasks 9-10) : la valeur d'avant est périmée.
+c_pitch est calé AVEC la portance et l'incidence caudale : la valeur d'avant est périmée.
 Usage : python scripts/calibrate.py   (~8 min : 2 dichotomies de c_pitch en parallèle, ~4 min,
 puis la dichotomie de drag_quad.r, ~3 min)
 """

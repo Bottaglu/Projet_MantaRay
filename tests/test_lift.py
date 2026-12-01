@@ -1,7 +1,7 @@
-"""Portance corps + ailes (spec décision 10B et précisions : centre de surface, atan,
+"""Portance corps + ailes (centre de surface, atan,
 loi de plaque plane sin α·cos α), FRD au CdM.
 
-Convention vérifiée en Task 9 : nez haut en nage avant ⇔ w > 0 (FRD) ; un moment de rappel
+Convention vérifiée : nez haut en nage avant ⇔ w > 0 (FRD) ; un moment de rappel
 pour un nez haut est M_y < 0.
 """
 import math

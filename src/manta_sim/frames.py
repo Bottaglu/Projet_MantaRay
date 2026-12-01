@@ -76,6 +76,6 @@ def paper_to_body(wrench_paper):
 
     Signe de l'éq. (6) : incohérent avec ce FLU (une aile gauche plus forte y
     tournerait à gauche). Résolu dans propulsion.py : moments recalculés par r×F
-    (décision de Lucien, option A).
+    (choix de modélisation).
     """
     return _PAPER_TO_BODY * np.asarray(wrench_paper, dtype=float)

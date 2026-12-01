@@ -23,7 +23,7 @@ sim:
     valeur: 0.001
     unite: "s"
     incertitude: [0.0001, 0.01]
-    source: "Spec §6 (pas d'intégration)"
+    source: "Choix numérique : RK4 pas fixe, 1 ms ≪ période de battement (≥ 0,5 s)"
   # Garde-fou d'attitude (domaine de validité) : au premier instant où |roulis| ou |tangage| ≥ guard_tilt,
   # simulate() émet un AttitudeGuardWarning et note (t, roulis, tangage) dans Log.guard. Au-delà, le
   # modèle quasi stationnaire (forces moyennes, portance linéarisée) n'est plus validé. Le lacet n'est
@@ -38,7 +38,7 @@ sim:
     valeur: 0
     unite: "-"
     incertitude: [0, 1]
-    source: "Choix d'usage (option A, décision Lucien 2026-12-01)"
+    source: "Choix d'usage (0 par défaut : avertir sans interrompre)"
 
 body:
   mass:
@@ -92,20 +92,20 @@ body:
       incertitude: [0.00473, 0.0142]
       source: "ESTIMATION ±50 % : ellipsoïde plein"
   added_mass:
-    # Masse ajoutée stockée en MAGNITUDE POSITIVE (Task 5 : M_A = diag(valeurs), inertie ajoutée positive). X_u̇ = k1·m, k1≈0.16 (Lamb, ellipsoïde allongé selon x), m=1.86 → 0.30 kg
+    # Masse ajoutée stockée en MAGNITUDE POSITIVE (M_A = diag(valeurs), inertie ajoutée positive). X_u̇ = k1·m, k1≈0.16 (Lamb, ellipsoïde allongé selon x), m=1.86 → 0.30 kg
     u:
       valeur: 0.3
       unite: "kg"
       incertitude: [0.15, 0.45]
       source: "ESTIMATION ±50 % : ellipsoïde aplati (formes de Lamb), module du coefficient"
-    # Masse ajoutée stockée en MAGNITUDE POSITIVE (Task 5 : M_A = diag(valeurs), inertie ajoutée positive). Y_v̇ = k2·m, k2≈0.5 (Lamb, ellipsoïde aplati, mouvement latéral), m=1.86 → 0.93, arrondi 1.0 kg
+    # Masse ajoutée stockée en MAGNITUDE POSITIVE (M_A = diag(valeurs), inertie ajoutée positive). Y_v̇ = k2·m, k2≈0.5 (Lamb, ellipsoïde aplati, mouvement latéral), m=1.86 → 0.93, arrondi 1.0 kg
     v:
       valeur: 1.0
       unite: "kg"
       incertitude: [0.5, 1.5]
       source: "ESTIMATION ±50 % : ellipsoïde aplati (formes de Lamb), module du coefficient"
-    # Masse ajoutée stockée en MAGNITUDE POSITIVE (Task 5 : M_A = diag(valeurs), inertie ajoutée positive). Z_ẇ = 8/3·ρ·r³, r≈0.11 m (disque équivalent, mouvement normal) = 3.5 kg
-    # Plage élargie (spec décision 10C) : du « disque 22 cm » (corps seul, −50 % : 1.75 kg) à la
+    # Masse ajoutée stockée en MAGNITUDE POSITIVE (M_A = diag(valeurs), inertie ajoutée positive). Z_ẇ = 8/3·ρ·r³, r≈0.11 m (disque équivalent, mouvement normal) = 3.5 kg
+    # Plage élargie (coin testé en validation) : du « disque 22 cm » (corps seul, −50 % : 1.75 kg) à la
     # « plaque elliptique incluant les ailes » : m = (4/3)·π·ρ·a·b²/E(k), demi-axes a = 0.62/2 = 0.31 m
     # (envergure), b = 0.26/2 = 0.13 m (longueur), k = √(1 − b²/a²) = 0.908, E(k) = 1.162 (intégrale
     # elliptique complète de 2e espèce ; E = π/2 redonne le disque 8/3·ρ·r³)
@@ -116,19 +116,19 @@ body:
       unite: "kg"
       incertitude: [1.75, 18.9]
       source: "ESTIMATION : disque 22 cm (corps seul) ; plage jusqu'à la plaque elliptique 0,62 × 0,26 m incluant les ailes (Bianchi 2023 §2.5 fig. 7)"
-    # Masse ajoutée stockée en MAGNITUDE POSITIVE (Task 5 : M_A = diag(valeurs), inertie ajoutée positive). K_ṗ = 0.25·Ixx = 0.25·0.00375 = 0.00094, arrondi 0.001 kg.m2 (coefficient 0.25 deviné, ellipsoïde aplati)
+    # Masse ajoutée stockée en MAGNITUDE POSITIVE (M_A = diag(valeurs), inertie ajoutée positive). K_ṗ = 0.25·Ixx = 0.25·0.00375 = 0.00094, arrondi 0.001 kg.m2 (coefficient 0.25 deviné, ellipsoïde aplati)
     p:
       valeur: 0.001
       unite: "kg.m2"
       incertitude: [0.0005, 0.0015]
       source: "ESTIMATION ±50 % : ellipsoïde aplati (formes de Lamb), module du coefficient"
-    # Masse ajoutée stockée en MAGNITUDE POSITIVE (Task 5 : M_A = diag(valeurs), inertie ajoutée positive). M_q̇ = 0.3·Iyy = 0.3·0.00685 = 0.0021, arrondi 0.002 kg.m2 (coefficient 0.3 deviné)
+    # Masse ajoutée stockée en MAGNITUDE POSITIVE (M_A = diag(valeurs), inertie ajoutée positive). M_q̇ = 0.3·Iyy = 0.3·0.00685 = 0.0021, arrondi 0.002 kg.m2 (coefficient 0.3 deviné)
     q:
       valeur: 0.002
       unite: "kg.m2"
       incertitude: [0.001, 0.003]
       source: "ESTIMATION ±50 % : ellipsoïde aplati (formes de Lamb), module du coefficient"
-    # Masse ajoutée stockée en MAGNITUDE POSITIVE (Task 5 : M_A = diag(valeurs), inertie ajoutée positive). N_ṙ = 0.3·Izz = 0.3·0.00947 = 0.0028, arrondi 0.003 kg.m2 (coefficient 0.3 deviné)
+    # Masse ajoutée stockée en MAGNITUDE POSITIVE (M_A = diag(valeurs), inertie ajoutée positive). N_ṙ = 0.3·Izz = 0.3·0.00947 = 0.0028, arrondi 0.003 kg.m2 (coefficient 0.3 deviné)
     r:
       valeur: 0.003
       unite: "kg.m2"
@@ -166,8 +166,8 @@ body:
       incertitude: [0.0239769, 0.0959075]
       source: "ESTIMATION plage ×0.5…×2 : ordre de grandeur plaque/ellipsoïde"
     # LIÉ à drag_quad.r : drag_lin.r = drag_quad.r·ω_ref, ω_ref = 0.5 rad/s (même convention que p et q
-    # ci-dessus) → 0.169373·0.5 = 0.0847 N.m.s ; plage = 0.5·[0.10, 0.30] = [0.05, 0.15] (précisions 2
-    # de la décision 10). Le linéaire suit le quadratique dans le calage (scripts/calibrate.py).
+    # ci-dessus) → 0.169373·0.5 = 0.0847 N.m.s ; plage = 0.5·[0.10, 0.30] = [0.05, 0.15] ;
+    # le linéaire suit le quadratique dans le calage (scripts/calibrate.py).
     r:
       valeur: 0.0846865
       unite: "N.m.s"
@@ -204,9 +204,9 @@ body:
       unite: "kg.m2"
       incertitude: [0.0479538, 0.191815]
       source: "ESTIMATION plage ×0.5…×2 : ordre de grandeur plaque/ellipsoïde"
-    # Amortissement en lacet PHYSIQUEMENT BORNÉ (précisions 2 de la décision 10, 2026-12-01).
-    # Estimation par théorie des tranches (le moment de traînée de rotation en lacet, calculé par le
-    # contrôleur de la fabrication, vaut N_rr = 2·½·ρ·C_D·∫ h(r)·r³ dr, les 2 = deux côtés) :
+    # Amortissement en lacet PHYSIQUEMENT BORNÉ.
+    # Estimation par théorie des tranches (le moment de traînée de rotation en lacet
+    # vaut N_rr = 2·½·ρ·C_D·∫ h(r)·r³ dr, les 2 = deux côtés) :
     #  - corps : hauteur projetée h = 0.078 m (épaisseur) sur r ∈ [0 ; 0.13] (demi-longueur) ;
     #    ∫ = 0.078·0.13⁴/4 = 5.57e-6 m⁵ ;
     #  - ailes : r ∈ [0.0925 ; 0.31] (de la demi-largeur du corps à la demi-envergure), les ailes
@@ -245,34 +245,34 @@ propulsion:
     unite: "N.s^b"
     incertitude: [0.00393725, 0.0989538]
     source: "ESTIMATION provisoire : calage analytique sur Bianchi 2023 §3.2 (u = 0,4 m/s à A = 20°, f = 1 Hz), scripts/calibrate.py"
-  # k_yz = 0.3·k_x (choix par défaut sans donnée, accepté par Lucien) ; plage [0, k_x].
+  # k_yz = 0.3·k_x (choix par défaut sans donnée) ; plage [0, k_x].
   k_yz:
     valeur: 0.0148431
     unite: "N.s^b"
     incertitude: [0, 0.0494769]
-    source: "ESTIMATION sans donnée (spec §5.7) : k_yz = 0,3·k_x"
-  # f_le à zéro au départ : aucune mesure ne la sépare de f_x (décision de Lucien) ; plage [0, k_x].
+    source: "ESTIMATION sans donnée (aucune mesure disponible) : k_yz = 0,3·k_x"
+  # f_le à zéro au départ : aucune mesure ne la sépare de f_x (choix par défaut) ; plage [0, k_x].
   k_le:
     valeur: 0
     unite: "N.s^b"
     incertitude: [0, 0.0494769]
-    source: "ESTIMATION sans donnée (spec §5.7) : k_le = 0 par défaut"
+    source: "ESTIMATION sans donnée (aucune mesure disponible) : k_le = 0 par défaut"
   a:
     valeur: 2
     unite: "-"
     incertitude: [2, 2]
-    source: "Spec §5.4"
+    source: "Choix de modélisation : loi de puissance k·A^a·ω^b, a = b = 2 au départ (docs/simulateur.md §4.2)"
   b:
     valeur: 2
     unite: "-"
     incertitude: [2, 3]
-    source: "Spec §5.4"
+    source: "Choix de modélisation : loi de puissance k·A^a·ω^b, a = b = 2 au départ (docs/simulateur.md §4.2)"
   # Ordre de calage : c_pitch avant drag_quad.r, ce n'est pas un point fixe (nominal 7,93° vs cible 8°
   # après les recalages suivants) ; pas de nouveau réglage.
   # Moment parasite c_pitch·|A_m_eff|·ω²·sin(phase). Dichotomie sur simulate (scripts/calibrate.py) :
   # demi-amplitude crête-à-crête du tangage = 8° à A = 20°, f = 1 Hz (12 s simulées, 4 dernières s).
-  # RECALÉ avec la portance et l'incidence caudale (Tasks 9-10) : 0,00802 (calage sans portance
-  # ni incidence caudale, Task 1) → 0,01117 ; recalé avec S_ref sans panneaux arrière (Task 12) :
+  # RECALÉ avec la portance et l'incidence caudale : 0,00802 (calage sans portance
+  # ni incidence caudale) → 0,01117 ; recalé avec S_ref sans panneaux arrière :
   # 0,0111218 (1re itération, drag_quad.r = 0,358 ancien), puis 0,0111218 de nouveau avec drag_quad.r = 0,1694
   # (identiques aux 6 chiffres de la dichotomie ; point fixe : l'amortissement en lacet n'agit pas sur le tangage).
   # Bianchi 2023 fig. 11 (PDF p. 13, relevé sur la figure) : à 0,5 Hz le tangage va d'env. −0,22 à
@@ -291,19 +291,19 @@ propulsion:
     valeur: 1
     unite: "-"
     incertitude: [0, 1]
-    source: "Spec §5.5 (désactivable)"
+    source: "Choix de modélisation (désactivable, docs/simulateur.md §4.2)"
 
 lift:
-  # Portance corps + ailes dans le plan x-z (spec décision 10B), src/manta_sim/lift.py :
+  # Portance corps + ailes dans le plan x-z , src/manta_sim/lift.py :
   # L = ½·ρ·S_ref·C_Lα·V²·sin α·cos α (plaque plane, α = atan(w_ac/u_ac)), normale à la vitesse
-  # locale au point x_ac = centre de surface (précisions de la décision 10, 2026-12-01).
-  # Surface en plan SANS les deux panneaux arrière (précisions 2 de la décision 10, 2026-12-01) :
+  # locale au point x_ac = centre de surface.
+  # Surface en plan SANS les deux panneaux arrière :
   # les panneaux arrière sont les gouvernes caudales, déjà modélisées par caudal.c_d ; les compter
   # aussi ici les ferait agir deux fois. Silhouette (canal alpha) de la photo Bianchi 2023 §2.5 fig. 7
   # (PDF p. 10, image 604×258 px), échelle 0.62 m / 586 px = 1.058 mm/px en envergure et
   # 0.26 m / 242 px = 1.074 mm/px en longueur : toute la silhouette = 80 954 px × 1.058e-3 × 1.074e-3
   # = 0.0920 m² (corps 0.0428 + ailes 0.0492) ; sans les deux panneaux arrière = 0.0857 m²
-  # (même comptage de pixels, Task 10).
+  # (même comptage de pixels).
   # Deux chiffres existaient pour « sans panneaux arrière » : 0.0846 m² (estimation à la main, dérivation
   # non conservée) et 0.0857 m² (comptage de pixels). On retient 0.0857 : seule valeur mesurée sur la
   # silhouette, avec le même comptage que x_ac (cohérence S_ref / x_ac / C_Lα) ; 0.0846 est à 1.3 %, dans
@@ -329,12 +329,12 @@ lift:
     incertitude: [1.2, 4.25]
     source: "ESTIMATION : formule de Helmbold, AR = b²/S_ref (Bianchi 2023 §2.5 fig. 7)"
   # x_ac = position du CENTRE DE SURFACE de la forme en plan DERRIÈRE le CdM (x_ac > 0 : derrière).
-  # Centre de surface et non quart de corde (précision 1a de la décision 10) : en théorie de la plaque
+  # Centre de surface et non quart de corde  : en théorie de la plaque
   # mince, la portance placée au quart de corde contient déjà le moment potentiel (de Munk) ; ici ce
   # moment est porté par la masse ajoutée (body.added_mass), on ne le compte pas deux fois.
   # Mesure sur la silhouette de la fig. 7 (avant = bas de la photo, X compté vers l'avant depuis la
   # mi-longueur), SANS les deux panneaux arrière (0.0857 m²) : X_c = moyenne des X des pixels
-  # = +0.018 m (Task 10 : avec les panneaux, 80 954 px, +0.009 m ; ailes seules +0.017 m).
+  # = +0.018 m (avec les panneaux, 80 954 px, +0.009 m ; ailes seules +0.017 m).
   # Position longitudinale du CdM INCONNUE (Bianchi : seulement aligné verticalement avec le CdC),
   # supposée à mi-longueur comme pour geometry.b_c, ±0.03 m (≈ ±L/9).
   # → nominal x_ac = X_CdM − X_c = 0 − 0.018 = −0.018 m (centre de surface devant le CdM).

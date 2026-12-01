@@ -43,10 +43,10 @@ def test_rk4_exponential():
     assert x[0] == pytest.approx(np.exp(-0.1), abs=1e-7)
 
 
-# Gouvernes à incidence effective (décision 10A) : même à θ = 0 elles amortissent w et q
+# Gouvernes à incidence effective : même à θ = 0 elles amortissent w et q
 # (dissipation). Le test d'énergie porte sur le corps seul : gouvernes coupées.
 NO_FINS = {"caudal.c_d": 0.0}
-# Portance corps + ailes (décision 10B) : force non conservative (pas de potentiel), coupée aussi.
+# Portance corps + ailes : force non conservative (pas de potentiel), coupée aussi.
 NO_LIFT = {"lift.C_La": 0.0}
 
 
@@ -85,7 +85,7 @@ def test_rk4_fourth_order(cmd):
 
 
 def test_lift_applied_in_simulation():
-    """Glissade nez haut (w > 0) : la portance (décision 10B) pousse vers le haut du corps."""
+    """Glissade nez haut (w > 0) : la portance pousse vers le haut du corps."""
     x0 = State(pos=np.zeros(3), q=np.array([1.0, 0, 0, 0]),
                nu=np.array([0.3, 0, 0.02, 0, 0, 0]))
     dz = {}
