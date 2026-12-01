@@ -255,42 +255,51 @@ caudal:
     source: "ESTIMATION ½·ρ·S·C_D avec S≈0.005 m², C_D≈1.2 → 3 ; plage ×0.5…×2"
 
 geometry:
-  # a_p = distance x du centre de poussée des ailes au CdM ≈ 0.4·L = 0.104 → 0.10 m ; sens à confirmer par Lucien ; ESTIMATION sans formule validée (CAO non figée).
+  # Repère de l'article FLU ; bras imposés par Scudeletti 2026 éq. (4)/(5) (voir propulsion.py).
+  # Dimensions Bianchi 2023 §2 : L = 0.26 m (longueur), W = 0.185 m (largeur sans ailes), S = 0.62 m (envergure).
+  # a_p = distance latérale (|y|) du point d'application de F_x, F_z d'une aile ≈ W/2 + 0.4·(S − W)/2 = 0.0925 + 0.087 = 0.18 m
+  # (centre de poussée à 40 % de la demi-aile libre) ; plage : 25 %…60 % → [0.14, 0.23]. ESTIMATION, à confirmer avec la CAO.
   a_p:
-    valeur: 0.1
+    valeur: 0.18
     unite: "m"
-    incertitude: [0.05, 0.2]
-    source: "ESTIMATION (CAO non figée) ; ordre de grandeur depuis les dimensions Bianchi 2023 §2 ; sens exact des symboles à confirmer par Lucien"
-  # b_p = distance y du centre de poussée d'une aile à l'axe x ≈ l/2 + 0.11 = 0.20 m (0.11 m = demi-aile supposée) ; sens à confirmer par Lucien ; ESTIMATION sans formule validée (CAO non figée).
+    incertitude: [0.14, 0.23]
+    source: "ESTIMATION W/2 + 0.4·(S−W)/2, dimensions Bianchi 2023 §2 ; à confirmer avec la CAO"
+  # b_p = distance longitudinale du point d'application des ailes en avant du CdM ≈ 0.1·L = 0.026 → 0.03 m
+  # (servo au bord d'attaque, centre de poussée un peu en avant du CdM) ; plage [0, 0.2·L] ≈ [0, 0.05]. ESTIMATION, à confirmer avec la CAO.
   b_p:
-    valeur: 0.2
-    unite: "m"
-    incertitude: [0.1, 0.3]
-    source: "ESTIMATION (CAO non figée) ; ordre de grandeur depuis les dimensions Bianchi 2023 §2 ; sens exact des symboles à confirmer par Lucien"
-  # a_c = distance z du centre de gouverne au CdM ≈ 0.4·e = 0.031 → 0.03 m ; sens à confirmer par Lucien ; ESTIMATION sans formule validée (CAO non figée).
-  a_c:
     valeur: 0.03
     unite: "m"
-    incertitude: [0.01, 0.06]
-    source: "ESTIMATION (CAO non figée) ; ordre de grandeur depuis les dimensions Bianchi 2023 §2 ; sens exact des symboles à confirmer par Lucien"
-  # b_c = distance y du centre de gouverne à l'axe x ≈ 0.27·l = 0.05 m ; sens à confirmer par Lucien ; ESTIMATION sans formule validée (CAO non figée).
+    incertitude: [0.0, 0.05]
+    source: "ESTIMATION 0.1·L, dimensions Bianchi 2023 §2 ; à confirmer avec la CAO"
+  # a_c = distance latérale (|y|) de la charnière d'une gouverne caudale ≈ 0.25·W = 0.046 → 0.045 m ; plage [0.15·W, 0.4·W] ≈ [0.03, 0.07].
+  # ESTIMATION, à confirmer avec la CAO.
+  a_c:
+    valeur: 0.045
+    unite: "m"
+    incertitude: [0.03, 0.07]
+    source: "ESTIMATION 0.25·W, dimensions Bianchi 2023 §2 ; à confirmer avec la CAO"
+  # b_c = distance de la charnière des gouvernes en arrière du CdM ≈ L/2 = 0.13 m (charnière au bord de fuite du corps, CdM à mi-longueur) ;
+  # plage [0.4·L, 0.6·L] ≈ [0.10, 0.16]. ESTIMATION, à confirmer avec la CAO.
   b_c:
-    valeur: 0.05
+    valeur: 0.13
     unite: "m"
-    incertitude: [0.02, 0.1]
-    source: "ESTIMATION (CAO non figée) ; ordre de grandeur depuis les dimensions Bianchi 2023 §2 ; sens exact des symboles à confirmer par Lucien"
-  # l_c = distance x du centre de gouverne au CdM ≈ 0.58·L = 0.15 m ; sens à confirmer par Lucien ; ESTIMATION sans formule validée (CAO non figée).
+    incertitude: [0.10, 0.16]
+    source: "ESTIMATION L/2, dimensions Bianchi 2023 §2 ; à confirmer avec la CAO"
+  # l_c = distance le long de la corde, de la charnière au centre de poussée d'une gouverne ≈ 0.5·√S_c = 0.5·√0.005 = 0.035 m
+  # (S_c ≈ 0.005 m², même hypothèse que caudal.c_d ; plaque à forte incidence, poussée vers mi-corde) ; plage [0.3, 0.7]·√S_c ≈ [0.02, 0.05].
+  # ESTIMATION, à confirmer avec la CAO.
   l_c:
-    valeur: 0.15
+    valeur: 0.035
     unite: "m"
-    incertitude: [0.08, 0.25]
-    source: "ESTIMATION (CAO non figée) ; ordre de grandeur depuis les dimensions Bianchi 2023 §2 ; sens exact des symboles à confirmer par Lucien"
-  # d_le = distance x de l'axe du servo (bord d'attaque) au CdM ≈ 0.35·L = 0.091 → 0.09 m ; sens à confirmer par Lucien ; ESTIMATION sans formule validée (CAO non figée).
+    incertitude: [0.02, 0.05]
+    source: "ESTIMATION 0.5·√S_c avec S_c ≈ 0.005 m² (cf. caudal.c_d) ; à confirmer avec la CAO"
+  # d_le = bras de levier en lacet de la force de bord d'attaque f_le (distance latérale) ≈ W/2 + 0.5·(S − W)/2 = 0.0925 + 0.109 = 0.20 m
+  # (mi-envergure de l'aile libre) ; plage : racine…bout d'aile ≈ [0.09, 0.31]. ESTIMATION, à confirmer avec la CAO.
   d_le:
-    valeur: 0.09
+    valeur: 0.2
     unite: "m"
-    incertitude: [0.04, 0.15]
-    source: "ESTIMATION (CAO non figée) ; ordre de grandeur depuis les dimensions Bianchi 2023 §2 ; sens exact des symboles à confirmer par Lucien"
+    incertitude: [0.09, 0.31]
+    source: "ESTIMATION W/2 + 0.5·(S−W)/2, dimensions Bianchi 2023 §2 ; à confirmer avec la CAO"
 
 sensors:
   imu_rate:

@@ -66,3 +66,7 @@ def test_derivative_matches_finite_difference():
 def test_paper_to_body_is_involution():
     w = np.arange(1.0, 7.0)
     assert np.array_equal(paper_to_body(paper_to_body(w)), w)
+
+
+def test_paper_to_body_signs():
+    assert np.array_equal(paper_to_body(np.ones(6)), [1, -1, -1, 1, -1, -1])

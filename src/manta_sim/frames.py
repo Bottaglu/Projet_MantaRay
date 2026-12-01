@@ -74,9 +74,8 @@ def paper_to_body(wrench_paper):
     Conclusion : repère de l'article = FLU (X avant, Y gauche, Z haut), d'où
     diag(1, -1, -1, 1, -1, -1) vers FRD. Cette matrice est une involution.
 
-    ATTENTION, non résolu : avec l'éq. (6), T_z = +a_p[f_x(A1) - f_x(A2)] et
-    nageoire 1 = gauche, un Z haut (FLU) donne une aile gauche plus forte qui
-    fait tourner à GAUCHE, alors que physiquement elle fait tourner à droite.
-    Signe de Z (ou côté de la nageoire 1) à trancher par le propriétaire du modèle.
+    Signe de l'éq. (6) : incohérent avec ce FLU (une aile gauche plus forte y
+    tournerait à gauche). Résolu dans propulsion.py : moments recalculés par r×F
+    (décision de Lucien, option A).
     """
     return _PAPER_TO_BODY * np.asarray(wrench_paper, dtype=float)
