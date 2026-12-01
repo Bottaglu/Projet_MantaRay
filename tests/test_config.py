@@ -59,3 +59,18 @@ def test_bounds_in_si():
 def test_unknown_override_rejected():
     with pytest.raises(KeyError):
         load_config(overrides={"propulsion.zzz": 1.0})
+
+
+def test_scalar_incertitude_rejected_with_key_name(tmp_path):
+    p = tmp_path / "bad.yaml"
+    p.write_text("xx:\n  valeur: 5\n  unite: m\n  incertitude: 5\n  source: test\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="xx"):
+        load_config(p)
+
+
+def test_inverted_incertitude_rejected_with_key_name(tmp_path):
+    p = tmp_path / "bad.yaml"
+    p.write_text("yy:\n  valeur: 5\n  unite: m\n  incertitude: [10, 0]\n  source: test\n",
+                 encoding="utf-8")
+    with pytest.raises(ValueError, match="yy"):
+        load_config(p)

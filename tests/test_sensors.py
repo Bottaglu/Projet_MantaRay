@@ -50,7 +50,7 @@ def test_accel_includes_centripetal_and_linear():
 
 
 def test_pressure_depth_one_meter():
-    cfg = _cfg()
+    cfg = _cfg(**{"sensors.bias_on": 0})
     ps = PressureSensor(cfg, np.random.default_rng(4))
     p = np.array([ps.sample(1.0) for _ in range(5000)])
     expected = cfg["env.p_atm"] + cfg["env.rho"] * cfg["env.g"]
@@ -97,3 +97,18 @@ def test_accel_tilted_pitch_90():
     a = np.array([imu.sample(q, Z6, Z6)[1] for _ in range(n)]).mean(axis=0)
     sigma = cfg["sensors.accel_noise_density"] * np.sqrt(imu.rate_hz / 2)
     assert np.allclose(a, [cfg["env.g"], 0, 0], atol=4 * sigma / np.sqrt(n) + 1e-3)
+
+
+def test_baro_bias_drawn_once_and_bounded():
+    cfg = _cfg(**{"sensors.baro_noise_std": 1e-9})
+    ps = PressureSensor(cfg, np.random.default_rng(5))
+    p = np.array([ps.sample(0.0) for _ in range(20)])
+    assert np.ptp(p) < 1e-6  # même biais à chaque échantillon
+    bias = p[0] - cfg["env.p_atm"]
+    assert bias != 0.0 and abs(bias) <= cfg["sensors.baro_bias_max"]
+
+
+def test_baro_bias_off_gives_no_bias():
+    cfg = _cfg(**{"sensors.bias_on": 0, "sensors.baro_noise_std": 1e-9})
+    ps = PressureSensor(cfg, np.random.default_rng(5))
+    assert ps.sample(0.0) == pytest.approx(cfg["env.p_atm"], abs=1e-6)

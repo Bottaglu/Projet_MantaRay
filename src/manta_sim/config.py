@@ -34,10 +34,12 @@ def _read(path) -> dict[str, tuple[float, tuple[float, float]]]:
         if not str(leaf["source"]).strip():
             raise ValueError(f"{name}: source vide")
         inc = leaf["incertitude"]
-        if len(inc) != 2:
+        if not isinstance(inc, (list, tuple)) or len(inc) != 2:
             raise ValueError(f"{name}: incertitude doit être [min, max]")
         k = _FACTORS.get(leaf["unite"], 1.0)
         value, lo, hi = float(leaf["valeur"]) * k, float(inc[0]) * k, float(inc[1]) * k
+        if lo > hi:
+            raise ValueError(f"{name}: incertitude {list(inc)} avec min > max")
         if not lo - 1e-12 <= value <= hi + 1e-12:
             raise ValueError(f"{name}: valeur {leaf['valeur']} hors de l'incertitude {list(inc)}")
         out[name] = (value, (lo, hi))

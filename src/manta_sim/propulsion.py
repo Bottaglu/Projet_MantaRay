@@ -59,6 +59,8 @@ class PowerLaw:
     b: float
 
     def __call__(self, A_abs: float, omega: float) -> float:
+        if A_abs < 0 or omega < 0:
+            raise ValueError(f"A_abs et omega doivent être ≥ 0 (reçu {A_abs}, {omega})")
         if A_abs == 0 or omega == 0:
             return 0.0
         return self.k * A_abs ** self.a * omega ** self.b

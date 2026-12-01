@@ -129,3 +129,11 @@ def test_moments_match_paper_eqs():
         eq6_corr = (-d_le * (fl1 - fl2) - a_p * (fx1 - fx2)
                     + a_c * Kd * (s1**2 - s2**2))
         assert np.allclose(w, [eq1, eq2, eq3, eq4, eq5, eq6_corr], atol=1e-12)
+
+
+def test_power_law_rejects_negative_inputs():
+    law = PowerLaw(1.0, 2.0, 2.0)
+    with pytest.raises(ValueError):
+        law(-0.1, 1.0)
+    with pytest.raises(ValueError):
+        law(0.1, -1.0)

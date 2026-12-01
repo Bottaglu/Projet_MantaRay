@@ -88,3 +88,8 @@ def test_oscillator_phase_continuous():
         jump = (p - prev) % (2 * math.pi)
         assert jump <= 2 * math.pi * 1.0 * dt + 1e-12
         prev = p
+
+
+def test_negative_frequency_rejected():
+    with pytest.raises(ValueError):
+        apply_servo_limits(FinState(0.1, -0.1, 0.0, 0.0, 0.0, 0.0), -1.0, CFG)

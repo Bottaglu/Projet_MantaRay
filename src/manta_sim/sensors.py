@@ -61,7 +61,7 @@ class Imu:
 
 
 class PressureSensor:
-    """MS5837-30BA : pression absolue = p_atm + rho g profondeur + bruit."""
+    """MS5837-30BA : pression absolue = p_atm + rho g profondeur + biais + bruit."""
 
     def __init__(self, cfg: dict, rng: np.random.Generator):
         self.rate_hz = cfg["sensors.baro_rate"]
@@ -70,6 +70,9 @@ class PressureSensor:
         self.g = cfg["env.g"]
         self.sigma = cfg["sensors.baro_noise_std"]
         self.rng = rng
+        # biais tiré une fois par run (même si désactivé, pour garder le flux du rng identique)
+        bias = rng.uniform(-1.0, 1.0) * cfg["sensors.baro_bias_max"]
+        self.bias = float(bias) if cfg["sensors.bias_on"] >= 0.5 else 0.0
 
     def sample(self, depth: float) -> float:
-        return float(self.p_atm + self.rho * self.g * depth + self.rng.normal(0, self.sigma))
+        return float(self.p_atm + self.rho * self.g * depth + self.bias + self.rng.normal(0, self.sigma))

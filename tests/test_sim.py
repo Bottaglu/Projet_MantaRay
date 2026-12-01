@@ -129,3 +129,45 @@ def test_surge_after_yaw_90_moves_east():
     log = simulate(cfg, idle(), 0.5, x0=x0, body_params=no_damping(cfg))
     assert log.pos[-1, 1] == pytest.approx(0.1, rel=1e-6)
     assert np.allclose(log.pos[-1, [0, 2]], 0.0, atol=1e-9)
+
+
+def test_sensor_sample_counts_over_one_second():
+    """Échantillonnage aux pas k multiples de la période, k = 0 inclus : sur [0, 1 s[ puis
+    l'instant t = 1 s lui-même (k = N) → rate_hz + 1 échantillons par capteur sur 1 s simulée."""
+    cfg = load_config()
+    log = simulate(cfg, idle(), 1.0)
+    # chaque entrée est une copie des dernières mesures : un changement de valeur = un échantillon
+    expected = {
+        "imu": int(cfg["sensors.imu_rate"]) + 1,
+        "baro": int(cfg["sensors.baro_rate"]) + 1,
+    }
+    imu_changes = 1 + sum(not np.array_equal(a.gyro, b.gyro)
+                          for a, b in zip(log.sensors, log.sensors[1:]))
+    baro_changes = 1 + sum(a.pressure != b.pressure for a, b in zip(log.sensors, log.sensors[1:]))
+    assert imu_changes == expected["imu"]
+    assert baro_changes == expected["baro"]
+
+
+def test_log_fins_shows_servo_saturation():
+    cfg = load_config()
+    cmd = Commands(A_m=np.radians(55), f=3.0)  # 55° à 3 Hz : au-delà de la vitesse servo
+    log = simulate(cfg, OpenLoop(lambda t: cmd), 0.5)
+    assert log.fins.shape == (len(log.t), 6)
+    assert np.all(np.abs(log.fins[:, 0]) < abs(cmd.A_m))
+    assert np.all(np.abs(log.fins[:, 1]) < abs(cmd.A_m))
+
+
+def test_controller_gets_a_copy_of_measurements():
+    seen = []
+
+    class Keeper:
+        rate_hz = 50.0
+
+        def update(self, t, meas):
+            seen.append((meas, meas.t, None if meas.pressure is None else meas.pressure))
+            return ZERO
+
+    simulate(load_config(), Keeper(), 0.5)
+    assert len({id(m) for m, _, _ in seen}) == len(seen)  # un objet distinct par appel
+    for m, t_at_call, p_at_call in seen:
+        assert m.t == t_at_call and m.pressure == p_at_call  # inchangé après coup

@@ -10,6 +10,7 @@ Ordre d'un pas (t = k·dt) :
  6. échantillonnage des capteurs dont la période tombe sur t+dt.
 Les capteurs sont aussi échantillonnés à t = 0, pour que le contrôleur ait une mesure initiale.
 """
+import copy
 from dataclasses import dataclass, field
 from typing import Callable, Protocol
 
@@ -67,7 +68,8 @@ class Log:
     """Une ligne par instant t_k = k·dt (k = 0..N). `commands` : [A_m, A_d, α_m, α_d, θ_m, θ_d, f]
     actives sur le pas k (la dernière ligne répète l'avant-dernière). `sensors` : une entrée par
     instant d'échantillonnage d'au moins un capteur (copie des dernières mesures, champ t = instant).
-    `q` : quaternion (après renormalisation)."""
+    `q` : quaternion (après renormalisation). `fins` : état effectif des ailerons après
+    apply_servo_limits, [A1, A2, α_u1, α_u2, θ1, θ2] (la dernière ligne répète l'avant-dernière)."""
     t: np.ndarray
     pos: np.ndarray
     euler: np.ndarray
@@ -75,6 +77,7 @@ class Log:
     commands: np.ndarray
     sensors: list = field(default_factory=list)
     q: np.ndarray | None = None
+    fins: np.ndarray | None = None
 
 
 def _steps_per_period(rate_hz: float, dt: float, name: str) -> int:
@@ -140,6 +143,7 @@ def simulate(cfg: dict, controller: Controller, t_end: float, x0: State | None =
     t_arr = np.arange(n_steps + 1) * dt
     X = np.empty((n_steps + 1, 13))
     cmds = np.zeros((n_steps + 1, 7))
+    fins = np.zeros((n_steps + 1, 6))
     cmd = Commands()
     sample(0, lambda t: np.zeros(6), 0.0)  # mesure initiale (commandes nulles)
 
@@ -147,10 +151,11 @@ def simulate(cfg: dict, controller: Controller, t_end: float, x0: State | None =
         t = k * dt
         X[k] = x
         if k % n_ctrl == 0:
-            cmd = controller.update(t, meas)
+            cmd = controller.update(t, copy.deepcopy(meas))
         cmds[k] = [cmd.A_m, cmd.A_d, cmd.alpha_m, cmd.alpha_d, cmd.theta_m, cmd.theta_d, cmd.f]
         omega = 2 * np.pi * cmd.f
         fs = apply_servo_limits(fin_setpoints(cmd), omega, cfg)
+        fins[k] = [fs.A1, fs.A2, fs.alpha_u1, fs.alpha_u2, fs.theta1, fs.theta2]
         a_eff = (abs(fs.A1) + abs(fs.A2)) / 2  # R4
         phase0 = osc.phase
         osc.step(cmd.f, dt)
@@ -161,6 +166,7 @@ def simulate(cfg: dict, controller: Controller, t_end: float, x0: State | None =
         sample(k + 1, tau_at, t)
     X[n_steps] = x
     cmds[n_steps] = cmds[max(n_steps - 1, 0)]
+    fins[n_steps] = fins[max(n_steps - 1, 0)]
 
     return Log(t=t_arr, pos=X[:, 0:3], euler=np.array([quat_to_euler(q) for q in X[:, 3:7]]),
-               nu=X[:, 7:13], commands=cmds, sensors=sensors_log, q=X[:, 3:7].copy())
+               nu=X[:, 7:13], commands=cmds, sensors=sensors_log, q=X[:, 3:7].copy(), fins=fins)

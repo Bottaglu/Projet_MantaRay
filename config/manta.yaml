@@ -374,6 +374,13 @@ sensors:
     incertitude: [10, 50]
     source: "Datasheet MS5837-30BA (TE) — valeur à vérifier"
   # résolution 0,2 mbar = 20 Pa (≈ 2 mm d'eau) prise comme écart-type de bruit : ESTIMATION
+  # biais de démarrage tiré uniformément dans ±baro_bias_max, une fois par run ; 2 mbar = 200 Pa
+  # ≈ 2 cm d'eau lu comme erreur résiduelle après recalage du zéro en surface : ESTIMATION
+  baro_bias_max:
+    valeur: 200.0
+    unite: "Pa"
+    incertitude: [100, 2000]
+    source: "ESTIMATION (2 mbar résiduels après recalage du zéro en surface ; borne haute 20 mbar = précision absolue brute lue sur la datasheet) ; datasheet MS5837-30BA (TE) — valeur à vérifier"
   baro_noise_std:
     valeur: 20.0
     unite: "Pa"

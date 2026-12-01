@@ -42,6 +42,8 @@ def _clip(x: float, lim: float) -> float:
 
 def apply_servo_limits(fs: FinState, omega: float, cfg: dict) -> FinState:
     """Écrête offsets et θ ; limite l'amplitude par vitesse servo et butée."""
+    if omega < 0:
+        raise ValueError(f"fréquence négative non admise (ω = {omega} rad/s)")
     max_angle = cfg["servo.max_angle"]
     max_rate = cfg["servo.max_rate"]
     max_theta = cfg["caudal.max_angle"]
